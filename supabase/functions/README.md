@@ -57,6 +57,25 @@ pnpm supabase functions deploy FUNCTION_NAME
 
 Use the intended environment explicitly when operating on hosted projects.
 
+## Push and video setup
+
+For push delivery, schedule a trusted caller to POST to the test project's
+`send-notification` endpoint every minute using the project's server secret.
+Keep the secret in the scheduler's secret storage. Before enabling the job,
+check for pending notification intents that could be delivered on its first run.
+On a physical device, sign in with a development or store build that has an EAS
+`projectId`, allow notifications, and confirm that a push endpoint registers.
+Approve or decline a test shift rotation in Facility Portal and verify receipt
+and navigation to the affected schedule on the Doctor app.
+
+For online consultation, configure `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and
+`LIVEKIT_API_SECRET` in the intended test project's Edge Function secrets.
+Use Patient and Doctor builds with the native LiveKit modules. Book and confirm
+an online appointment with test accounts, then check chat, two-way audio and
+video, and consultation completion on both devices. The
+[SQL smoke checks](../tests/README.md) cover the backend workflow. Device tests
+verify camera, microphone, and media delivery.
+
 ## Planned integrations
 
 The following are planned endpoint names, not existing implementations. Their

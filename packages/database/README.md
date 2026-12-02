@@ -47,9 +47,8 @@ environment setup they skip; skipping is not evidence that deployed SQL works.
 
 `tooling/seed.ts` remains the optional synthetic Drizzle fixture behind the
 existing `db:seed` command. The main manual SQL demo fixture is
-`supabase/seed.sql`; a differing alternative is preserved under
-`supabase/fixtures`. None is executed by this cleanup, and automatic SQL seeding
-stays disabled. Keep fixture selection explicit and separate from deployment.
+`supabase/seed.sql`. Automatic SQL seeding stays disabled. Run demo seeds only
+against the intended test database.
 
 ### Hosted verification without Docker
 

@@ -234,7 +234,6 @@ Realtime, Storage and Edge Functions. There is no separate deployed Bun API.
 | `functions/<name>/`        | Implemented integration handlers and their local helpers                         |
 | `tests/smoke/`             | Transactional SQL smoke checks used by the guarded disposable runner             |
 | `seed.sql`                 | Main manual SQL demo fixture; automatic seeding remains disabled                 |
-| `fixtures/`                | Preserved alternative SQL fixtures, excluded from automatic seeding              |
 | `config.toml`              | Local CLI settings; hosted settings are managed separately                       |
 | `../packages/database/`    | Optional Drizzle models, trusted tooling and model/integration tests             |
 | `../packages/data-access/` | App-facing Supabase operations, client factories and wire types                  |
@@ -308,10 +307,35 @@ Read [tests/README.md](tests/README.md). SQL smoke checks are now in
 target guard and opt-in migration behavior; only its smoke-file locations changed.
 
 Automatic seeding remains disabled (`enabled = false`, `sql_paths = []`).
-`seed.sql` is the main manual SQL fixture. The differing former
-`seed_demo_data.sql` fixture is preserved byte-for-byte as
-`fixtures/demo-alternative.sql`; it was not merged or executed. See
-[fixture notes](fixtures/README.md) before selecting a fixture.
+`seed.sql` is the manual SQL demo fixture.
+
+## Mobile app setup
+
+1. Copy each target app's `.env.example` to its ignored `.env.local`.
+2. Set `EXPO_PUBLIC_SUPABASE_URL` and
+   `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` to the intended environment's URL and
+   publishable key. Apps participating in the same workflow must use that same
+   environment. Do not infer the target from another app's existing local file.
+3. Keep database passwords, service-role keys and provider secrets out of Expo
+   variables. Leave optional development flags at their example defaults unless
+   explicitly setting up their guarded test flow.
+4. From the repository root, run `pnpm dev:patient`, `pnpm dev:doctor` or
+   `pnpm dev:driver`. Restart Expo after environment changes.
+
+Phone sign-in requires the target environment's SMS configuration. Doctor, driver, and facility approval still goes
+through the existing server-enforced review workflows. Development password login has additional source
+and target guards; changing its public flag alone does not enable it everywhere.
+
+On a device, verify sign-in, session restoration, and sign-out with a test
+account. Use approved test accounts, published schedules, and configured providers
+to verify bookings and dispatch. SMS, payments, calls, push, location, and
+background operation each need their own provider and device checks. See the
+[SQL test guide](tests/README.md) for disposable fixtures.
+
+For push acceptance, configure the notification worker and register a real
+device before testing. For video acceptance, configure LiveKit for the chosen
+test project and use development or store builds of Patient and Doctor. See
+[Edge Function setup](functions/README.md) for both integrations.
 
 ## Generated types and application configuration
 

@@ -1,6 +1,7 @@
 # Dependencies
 node_modules/
-scripts/
+/scripts/*
+!/scripts/declaration-spacing.mjs
 .pnp
 .pnp.*
 .yarn/*
@@ -34,6 +35,11 @@ playwright-report/
 # Already tracked files remain tracked.
 docs/
 plans/
+
+# Local agent skills and generated Claude Code pointers
+/.claude/skills/
+/apps/company-admin/CLAUDE.md
+/apps/facility-portal/CLAUDE.md
 
 # TypeScript generated files
 *.tsbuildinfo

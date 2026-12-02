@@ -37,11 +37,7 @@
     "test:e2e": "pnpm --filter facility-portal exec playwright test",
     "test:e2e:ui": "pnpm --filter facility-portal exec playwright test --ui",
     "test:e2e:company-admin": "pnpm --filter company-admin test:e2e",
-    "test:e2e:company-admin:ui": "pnpm --filter company-admin test:e2e:ui",
-    "doctor": "react-doctor",
-    "doctor:changed": "react-doctor --scope changed",
-    "react-doctor": "react-doctor",
-    "react-doctor:changed": "react-doctor --scope changed"
+    "test:e2e:company-admin:ui": "pnpm --filter company-admin test:e2e:ui"
   },
   "devEngines": {
     "packageManager": {
@@ -55,7 +51,6 @@
     "livekit-server-sdk": "^2.19.1",
     "prettier": "^3.9.6",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "react-doctor": "^0.9.14",
     "supabase": "2.117.0"
   }
 }

@@ -46,14 +46,10 @@ its current integration boundaries; the web apps have their own local guidance.
 Local implementation only: no PostHog project or keys are configured, and
 device, browser and hosted-log behavior is unverified.
 
-## Design tooling
+## Product and design guidance
 
-Claude Code design skills (Impeccable, Unslop, Hallmark, Stageshow) are
-installed locally in the gitignored `.claude/skills`; its `README.md` records
-sources, licenses and usage. Each app's
-`PRODUCT.md` records its platform: the mobile apps are `adaptive` and
-`facility-portal` and `company-admin` are `web`. Driver mobile inherits the root
-record. No `DESIGN.md` exists yet; the code is the current visual source of truth.
+The app `PRODUCT.md` files record platform scope. Driver Mobile uses the root
+`PRODUCT.md`. The app source is the current reference for UI behavior and styling.
 
 ## Shared ownership
 
@@ -111,11 +107,8 @@ does not supersede these implementations.
 
 ## Historical placeholders and cleanup
 
-`plans/` retains optional mobile/provider setup and manual verification guides,
-indexed by [its README](plans/README.md). Historical audits, generated UI/database
-inventories and the unapproved SQL draft have been removed. Use the architecture
-documents and backend test guide for current ownership and executable checks;
-planning notes are not build inputs or deployment evidence.
+Use the architecture documents and the [backend guide](supabase/README.md) for
+setup, ownership, and verification.
 
 Mobile `.gitkeep` markers, empty mobile location/notification service files, and
 unreferenced shared appointment/record/ambulance/clinical-contract stubs have been
@@ -212,8 +205,7 @@ stay ignored; they are not additional permanent test suites.
 The [Supabase guide](supabase/README.md) owns backend layout and environment
 verification. SQL smoke fixtures are separate from pgTAP tests; the existing
 disposable runner resolves their files from `supabase/tests/smoke` and retains its
-target guards. `supabase/seed.sql` is the main manual SQL fixture; alternative
-fixture SQL stays in `supabase/fixtures`. Automatic seeding remains disabled.
+target guards. `supabase/seed.sql` is the manual SQL fixture. Automatic seeding remains disabled.
 
 `packages/database` remains optional Drizzle tooling for the same Supabase
 PostgreSQL database. It is not a separately deployed service or a client import.
