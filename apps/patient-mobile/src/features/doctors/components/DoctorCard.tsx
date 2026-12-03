@@ -1,31 +1,13 @@
-import { useRef, type ReactNode } from "react";
-import {
-  type GestureResponderEvent,
-  type StyleProp,
-  StyleSheet,
-  Text,
-  View,
-  type ViewStyle,
-} from "react-native";
-import { Briefcase, UserRound } from "lucide-react-native";
-import { colors, fontFamilies, radius } from "@startup/design-tokens";
-import { Card } from "@startup/mobile-ui";
+import type { DoctorCardProps } from "../types/doctor-card";
 
-export type DoctorCardProps = {
-  name: string;
-  qualification: string;
-  specialty: string;
-  experience: string;
-  rating: string;
-  fee?: string;
-  hideFee?: boolean;
-  hideExperience?: boolean;
-  onPress?: () => void;
-  showChevron?: boolean;
-  contextLabel?: string;
-  variant?: "default" | "profile";
-  style?: StyleProp<ViewStyle>;
-};
+export type { DoctorCardProps } from "../types/doctor-card";
+
+import { AppText as Text } from "@startup/mobile-ui";
+import { useRef, type ReactNode } from "react";
+import { type GestureResponderEvent, StyleSheet, View } from "react-native";
+import { Briefcase, Star, UserRound } from "lucide-react-native";
+import { colors, radius, surfaces } from "@startup/design-tokens";
+import { Card } from "@startup/mobile-ui";
 
 function splitQualification(q: string): {
   degree: string;
@@ -44,7 +26,9 @@ export default function DoctorCard({
   specialty,
   experience,
   rating,
+  showRating = false,
   fee = "",
+  distanceMeters,
   hideFee = false,
   hideExperience = false,
   onPress,
@@ -79,52 +63,135 @@ export default function DoctorCard({
     onPress?.();
   };
 
-  if (variant === "profile") {
-    return (
-      <Card
-        accessibilityLabel={`${name}, ${specialty}${hideFee || !fee ? "" : `, consultation fee ${fee}`}`}
-        variant="outlined"
-        backgroundColor="#E6F4F3"
-        // borderColor="#E0E5EB"
-        borderRadius={radius.md}
-        // borderWidth={1}
-        gap={13}
-        onPress={onPress ? handlePress : undefined}
-        onTouchStart={onPress ? handleTouchStart : undefined}
-        onTouchMove={onPress ? handleTouchMove : undefined}
-        pressRetentionOffset={8}
-        padding={16}
-        style={[styles.flatCard, style]}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.avatarSquare}>
-            <UserRound color={colors.white} size={25} strokeWidth={2} />
-          </View>
+  const interaction = onPress
+    ? {
+        onPress: handlePress,
+        onTouchStart: handleTouchStart,
+        onTouchMove: handleTouchMove,
+      }
+    : undefined;
+  const card = {
+    name,
+    degree,
+    department,
+    specialty,
+    contextLabel,
+    displayExperience: hideExperience ? "" : experience,
+    displayRating: showRating ? rating : "",
+    displayFee: hideFee ? "" : fee,
+  };
+  const profile = variant === "profile";
+  const distanceLabel =
+    distanceMeters == null
+      ? ""
+      : `${(distanceMeters / 1000).toFixed(1)} km away`;
+  const sizing = profile
+    ? { borderRadius: radius.md, gap: 13, padding: 16 }
+    : { borderRadius: radius.lg, gap: 10, padding: 14 };
+  const accessibilityLabel = doctorCardAccessibilityLabel(
+    card,
+    profile,
+    distanceLabel
+  );
+  return (
+    <Card
+      accessibilityLabel={accessibilityLabel}
+      variant="outlined"
+      backgroundColor="#E6F4F3"
+      {...sizing}
+      {...interaction}
+      pressRetentionOffset={8}
+      style={[styles.cardSurface, style]}
+    >
+      {profile ? (
+        <DoctorProfileCard {...card} />
+      ) : (
+        <DoctorDirectoryCard
+          {...card}
+          detail={variant === "detail"}
+          distanceLabel={distanceLabel}
+        />
+      )}
+    </Card>
+  );
+}
 
-          <View style={styles.doctorInfo}>
-            <View style={styles.nameRow}>
-              <Text numberOfLines={1} style={styles.profileName}>
-                {name}
-              </Text>
-              {contextLabel ? (
-                <View style={styles.contextBadge}>
-                  <Text style={styles.contextBadgeText}>{contextLabel}</Text>
-                </View>
-              ) : null}
-            </View>
+type DoctorCardContent = Pick<
+  DoctorCardProps,
+  "name" | "specialty" | "contextLabel"
+> & {
+  degree: string;
+  department: string | null;
+  displayExperience?: string;
+  displayRating?: string;
+  displayFee: string;
+};
 
-            <Text numberOfLines={1} style={styles.secondaryText}>
-              {degree}
-            </Text>
+function doctorCardAccessibilityLabel(
+  card: DoctorCardContent,
+  profile: boolean,
+  distanceLabel: string
+) {
+  const parts = [card.name, card.specialty];
+  if (!profile && card.displayRating)
+    parts.push(`rating ${card.displayRating}`);
+  if (card.displayFee) parts.push(`consultation fee ${card.displayFee}`);
+  if (!profile && distanceLabel) parts.push(distanceLabel);
+  return parts.join(", ");
+}
 
-            <Text numberOfLines={1} style={styles.specialtyText}>
-              {specialty}
-            </Text>
-          </View>
+function DoctorProfileCard({
+  name,
+  specialty,
+  contextLabel,
+  degree,
+  displayExperience,
+  displayRating,
+}: DoctorCardContent) {
+  return (
+    <>
+      <View style={styles.headerRow}>
+        <View style={styles.avatarSquare}>
+          <UserRound color={colors.white} size={25} strokeWidth={2} />
         </View>
 
+        <View style={styles.doctorInfo}>
+          <View style={styles.nameRow}>
+            <Text
+              variant="cardHeading"
+              numberOfLines={1}
+              style={styles.profileName}
+            >
+              {name}
+            </Text>
+            {contextLabel ? (
+              <View style={styles.contextBadge}>
+                <Text variant="caption" style={styles.contextBadgeText}>
+                  {contextLabel}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {degree ? (
+            <Text
+              variant="label"
+              numberOfLines={1}
+              style={styles.secondaryText}
+            >
+              {degree}
+            </Text>
+          ) : null}
+
+          <Text variant="label" numberOfLines={1} style={styles.specialtyText}>
+            {specialty}
+          </Text>
+        </View>
+      </View>
+
+      {displayExperience || displayRating ? (
         <View style={styles.profileGrid}>
-          {!hideExperience && experience ? (
+          {displayExperience ? (
             <MetricCell
               icon={
                 <Briefcase
@@ -134,87 +201,152 @@ export default function DoctorCard({
                 />
               }
               label="Experience"
-              value={experience}
+              value={displayExperience}
             />
           ) : null}
-          <MetricCell icon={<StarIcon />} label="Rating" value={rating} />
-        </View>
-      </Card>
-    );
-  }
-
-  return (
-    <Card
-      accessibilityLabel={`${name}, ${specialty}${hideFee || !fee ? "" : `, consultation fee ${fee}`}`}
-      variant="outlined"
-      backgroundColor="#E6F4F3"
-      borderColor="#E0E5EB"
-      borderRadius={radius.lg}
-      borderWidth={1}
-      gap={10}
-      onPress={onPress ? handlePress : undefined}
-      onTouchStart={onPress ? handleTouchStart : undefined}
-      onTouchMove={onPress ? handleTouchMove : undefined}
-      pressRetentionOffset={8}
-      padding={14}
-      style={[styles.flatCard, style]}
-    >
-      <View style={styles.headerRow}>
-        <View style={styles.avatarSquare}>
-          <UserRound color={colors.white} size={26} strokeWidth={1.8} />
-        </View>
-
-        <View style={styles.doctorInfo}>
-          <Text numberOfLines={1} style={styles.nameLine}>
-            <Text style={styles.nameText}>{name}</Text>
-            {degree ? (
-              <Text style={styles.degreeText}>{`  ${degree}`}</Text>
-            ) : null}
-          </Text>
-
-          {department || rating ? (
-            <Text numberOfLines={1} style={styles.deptRatingLine}>
-              {department ?? ""}
-              {department && rating ? " • " : ""}
-              {rating}
-            </Text>
-          ) : null}
-
-          <Text numberOfLines={1} style={styles.specialtyText}>
-            {specialty}
-            {contextLabel ? (
-              <Text style={styles.contextInline}>{`  (${contextLabel})`}</Text>
-            ) : null}
-          </Text>
-        </View>
-      </View>
-
-      {(!hideExperience && experience) || (!hideFee && fee) ? (
-        <View style={styles.pillRow}>
-          {!hideExperience && experience ? (
-            <Pill>
-              <Text style={styles.pillText}>{experience}</Text>
-            </Pill>
-          ) : null}
-          {!hideFee && fee ? (
-            <Pill>
-              <Text style={styles.pillText}>{`Consultation fee: ${fee}`}</Text>
-            </Pill>
+          {displayRating ? (
+            <MetricCell
+              icon={<StarIcon />}
+              label="Rating"
+              value={displayRating}
+            />
           ) : null}
         </View>
       ) : null}
-    </Card>
+    </>
   );
 }
 
-function Pill({ children }: { children: ReactNode }) {
-  return <View style={styles.pill}>{children}</View>;
+function DoctorDirectoryCard({
+  name,
+  specialty,
+  displayRating,
+  displayFee,
+  displayExperience,
+  detail,
+  degree,
+  department,
+  contextLabel,
+  distanceLabel,
+}: DoctorCardContent & { detail: boolean; distanceLabel: string }) {
+  return (
+    <>
+      <View style={[styles.headerRow, detail && styles.detailHeaderRow]}>
+        <View style={[styles.avatarSquare, detail && styles.detailAvatar]}>
+          <UserRound color={colors.white} size={26} strokeWidth={1.8} />
+        </View>
+
+        <View style={[styles.doctorInfo, detail && styles.detailDoctorInfo]}>
+          <Text variant="cardHeading" numberOfLines={1} style={styles.nameLine}>
+            <Text variant="cardHeading" style={styles.nameText}>
+              {name}
+            </Text>
+            {degree ? (
+              <Text
+                variant="label"
+                style={styles.degreeText}
+              >{`  ${degree}`}</Text>
+            ) : null}
+          </Text>
+
+          {department ? (
+            <Text
+              variant="label"
+              numberOfLines={1}
+              style={styles.departmentText}
+            >
+              {department}
+            </Text>
+          ) : null}
+
+          <View style={styles.specialtyRatingRow}>
+            <Text
+              variant="label"
+              numberOfLines={1}
+              style={[styles.specialtyText, styles.specialtyInRow]}
+            >
+              {specialty}
+            </Text>
+            {displayRating ? (
+              <Text variant="label" numberOfLines={1} style={styles.ratingText}>
+                {displayRating}
+              </Text>
+            ) : null}
+          </View>
+          {contextLabel || distanceLabel ? (
+            <View style={styles.contextDistanceRow}>
+              {contextLabel ? (
+                <Text variant="label" style={styles.contextInline}>
+                  {contextLabel}
+                </Text>
+              ) : null}
+              {distanceLabel ? (
+                <Text variant="label" style={styles.distanceText}>
+                  {distanceLabel}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      <DoctorDirectoryMetrics
+        displayExperience={displayExperience}
+        displayFee={displayFee}
+      />
+    </>
+  );
+}
+
+function DoctorDirectoryMetrics({
+  displayExperience,
+  displayFee,
+}: Pick<DoctorCardContent, "displayExperience" | "displayFee">) {
+  if (!displayExperience && !displayFee) return null;
+  return (
+    <View style={styles.pillRow}>
+      {displayExperience ? (
+        <Pill balanced={Boolean(displayFee)}>
+          <Text variant="label" style={styles.pillText}>
+            {displayExperience}
+          </Text>
+        </Pill>
+      ) : null}
+      {displayFee ? (
+        <Pill balanced={Boolean(displayExperience)}>
+          <Text
+            variant="label"
+            style={styles.pillText}
+          >{`Consultation Fee ${displayFee}`}</Text>
+        </Pill>
+      ) : null}
+    </View>
+  );
+}
+
+function Pill({
+  children,
+  balanced,
+}: {
+  children: ReactNode;
+  balanced: boolean;
+}) {
+  return (
+    <View style={[styles.pill, balanced && styles.balancedPill]}>
+      {children}
+    </View>
+  );
 }
 
 function StarIcon() {
   return (
     <View style={styles.starWrap}>
-      <Text style={styles.starEmoji}>★</Text>
+      <Star
+        size={13}
+        color={colors.patient.primaryDark}
+        fill={colors.patient.primaryDark}
+        accessible={false}
+      />
     </View>
   );
 }
@@ -232,8 +364,14 @@ function MetricCell({
     <View style={styles.profileCell}>
       <View style={styles.profileIconSurface}>{icon}</View>
       <View style={styles.profileCellText}>
-        <Text style={styles.profileCellLabel}>{label}</Text>
-        <Text numberOfLines={1} style={styles.profileCellValue}>
+        <Text variant="label" style={styles.profileCellLabel}>
+          {label}
+        </Text>
+        <Text
+          variant="bodyEmphasis"
+          numberOfLines={1}
+          style={styles.profileCellValue}
+        >
           {value}
         </Text>
       </View>
@@ -242,15 +380,17 @@ function MetricCell({
 }
 
 const styles = StyleSheet.create({
-  flatCard: {
-    elevation: 0,
-    shadowOpacity: 0,
+  cardSurface: {
+    ...surfaces.card,
   },
   headerRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 12,
   },
+  detailHeaderRow: { alignItems: "center" },
+  detailAvatar: { marginTop: 0 },
+  detailDoctorInfo: { minHeight: 55, justifyContent: "center", paddingTop: 0 },
   avatarSquare: {
     width: 55,
     height: 55,
@@ -273,43 +413,37 @@ const styles = StyleSheet.create({
   },
   nameText: {
     color: colors.patient.primaryDark,
-    fontFamily: fontFamilies.bold,
-    fontSize: 14,
-    fontWeight: "700",
-    lineHeight: 20,
   },
   degreeText: {
     color: colors.patient.textSecondary,
-    fontFamily: fontFamilies.regular,
-    fontSize: 11,
-    fontWeight: "400",
-    lineHeight: 20,
   },
-  deptRatingLine: {
+  departmentText: {
     color: "#677e87",
-    fontFamily: fontFamilies.medium,
-    fontSize: 14,
-    lineHeight: 16,
+  },
+  specialtyRatingRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  specialtyInRow: { flexShrink: 1, minWidth: 0 },
+  ratingText: {
+    color: "#677e87",
+    flexShrink: 0,
   },
   specialtyText: {
     color: colors.patient.primaryDark,
-    fontFamily: fontFamilies.medium,
-    fontSize: 13,
-    fontWeight: "500",
-    lineHeight: 17,
+  },
+  distanceText: {
+    color: colors.patient.textSecondary,
+  },
+  contextDistanceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    gap: 8,
   },
   contextInline: {
     color: colors.patient.accent,
-    fontFamily: fontFamilies.regular,
-    fontSize: 10,
   },
   profileName: {
     flex: 1,
     color: colors.patient.text,
-    fontFamily: fontFamilies.bold,
-    fontSize: 15,
-    fontWeight: "700",
-    lineHeight: 21,
   },
   nameRow: {
     flexDirection: "row",
@@ -324,24 +458,15 @@ const styles = StyleSheet.create({
   },
   contextBadgeText: {
     color: colors.patient.primaryDark,
-    fontFamily: fontFamilies.semibold,
-    fontSize: 10,
-    fontWeight: "600",
   },
   secondaryText: {
     color: colors.patient.textSecondary,
-    fontFamily: fontFamilies.regular,
-    fontSize: 14,
-    lineHeight: 15,
   },
   pillRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
     gap: 8,
     paddingTop: 2,
-    display:"flex", 
-    alignItems:"center",
-    justifyContent:"space-between"
+    alignItems: "stretch",
   },
   pill: {
     flexDirection: "row",
@@ -354,12 +479,16 @@ const styles = StyleSheet.create({
     borderColor: "#d9efee",
     backgroundColor: "#d9efee",
   },
+  balancedPill: {
+    flex: 1,
+    minWidth: 0,
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
   pillText: {
     color: colors.patient.primary,
-    fontFamily: fontFamilies.semibold,
-    fontSize: 13,
-    fontWeight: "500",
-    lineHeight: 16,
+    flexShrink: 1,
+    textAlign: "center",
   },
   profileGrid: {
     flexDirection: "row",
@@ -392,24 +521,14 @@ const styles = StyleSheet.create({
   },
   profileCellLabel: {
     color: colors.patient.textSecondary,
-    fontFamily: fontFamilies.medium,
-    fontSize: 9,
     textTransform: "uppercase",
     letterSpacing: 0.3,
   },
   profileCellValue: {
     color: colors.patient.text,
-    fontFamily: fontFamilies.bold,
-    fontSize: 12,
-    fontWeight: "700",
   },
   starWrap: {
     alignItems: "center",
     justifyContent: "center",
-  },
-  starEmoji: {
-    color: colors.patient.primaryDark,
-    fontSize: 13,
-    lineHeight: 14,
   },
 });

@@ -1,18 +1,55 @@
-node_modules
+# Dependencies
+node_modules/
+/scripts/*
+!/scripts/declaration-spacing.mjs
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
+# Environment files and credentials
 .env
 .env.*
-
 !.env.example
+*.pem
 
-.turbo
+# Build and framework output
+.next/
+out/
+build/
+dist/
+.turbo/
+.expo/
+.vercel/
+.impeccable/
 
-.next
+# Test output (test source files remain visible to Git)
+coverage/
+test-results/
+playwright-report/
 
-.expo
+# Local documentation and planning notes
+# Already tracked files remain tracked.
+docs/
+plans/
 
-dist
+# Local agent skills and generated Claude Code pointers
+/.claude/skills/
+/apps/company-admin/CLAUDE.md
+/apps/facility-portal/CLAUDE.md
 
-scripts
+# TypeScript generated files
+*.tsbuildinfo
+next-env.d.ts
 
-tests
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Operating system files
+.DS_Store

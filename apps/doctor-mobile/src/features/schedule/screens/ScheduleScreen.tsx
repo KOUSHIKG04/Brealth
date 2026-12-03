@@ -1,276 +1,587 @@
-import { useEffect, useState } from "react";
-import { Pressable, Switch, View } from "react-native";
-import Slider from "@react-native-community/slider";
-import { Button, Input } from "@startup/mobile-ui";
-import { Calendar, Check } from "lucide-react-native";
+import { useImperativeHandle, useState } from "react";
 import {
+  autoBookingHelpItems,
+  durationPresets,
+  workplaceCopy,
+} from "../utils/scheduleConstants";
+import {
+  appointmentsPerDay,
+  clinicTimeSlots,
+  normalizeDraft,
+} from "../utils/scheduleOverview";
+import { ClinicCapacityBar } from "../components/ClinicCapacityBar";
+import type { ScheduleScreenProps } from "../types/schedule-screen";
+import { Switch, View } from "react-native";
+import {
+  Accordion,
+  AppDialog,
+  Button,
+  Chip,
+  ClockDurationPicker,
+  Input,
+  Loader,
+  Skeleton,
+} from "@startup/mobile-ui";
+import { Check } from "lucide-react-native";
+import {
+  formatDisplayDate,
+  maxTravelBufferMinutes,
+  type ClinicPractice,
+} from "@startup/contracts";
+
+import {
+  Choice,
   DoctorScreen,
   Heading,
   Label,
-  palette,
   Panel,
-  ui,
 } from "../../../components/DoctorScreen";
-import { useDoctorStore } from "../../../stores/useDoctorStore";
-import {
-  formatTime,
-  minutes,
-  previewSlots,
-  scheduleError,
-} from "../utils/schedule";
-import type { Schedule } from "../../../types/doctor";
+import { palette, ui } from "../../../components/theme";
+import { DatePicker } from "../../../components/DatePicker";
+import { ConsultationChargesPanel } from "../components/ConsultationChargesPanel";
+import { ScheduleSection } from "../components/ScheduleSection";
+import { WorkingDaysPanel } from "../components/WorkingDaysPanel";
+import { ClinicHoursPanel } from "../components/ClinicHoursPanel";
+import { NumberSetting } from "../components/NumberSetting";
+import { useScheduleEditor } from "../hooks/useScheduleEditor";
+import { useDiscardChangesPrompt } from "../hooks/useDiscardChangesPrompt";
+import { SchedulePublishBar } from "../components/SchedulePublishBar";
 
-function Range({
-  title,
-  value,
-  min,
-  max,
-  step = 1,
-  suffix,
-  onChange,
-}: {
-  title: string;
-  value: number;
-  min: number;
-  max: number;
-  step?: number;
-  suffix: string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <View style={{ gap: 5 }}>
-      <View style={ui.between}>
-        <Label style={{ fontSize: 13 }}>{title}</Label>
-        <Label style={{ color: palette.primary, fontSize: 12 }}>
-          {value} {suffix}
-        </Label>
-      </View>
-      <Slider
-        accessibilityLabel={title}
-        accessibilityValue={{ min, max, now: value }}
-        minimumValue={min}
-        maximumValue={max}
-        step={step}
-        value={value}
-        onValueChange={onChange}
-        minimumTrackTintColor={palette.primary}
-        maximumTrackTintColor={palette.border}
-        thumbTintColor={palette.primary}
-        style={{ height: 36 }}
-      />
-      <View style={ui.between}>
-        <Label muted style={{ fontSize: 11 }}>
-          {min}
-        </Label>
-        <Label muted style={{ fontSize: 11 }}>
-          {max}
-        </Label>
-      </View>
-    </View>
+import { ScheduleConflictDialog } from "../components/ScheduleConflictDialog";
+import { ScheduleAdjustmentNotices } from "../components/ScheduleAdjustmentNotices";
+import { ScheduleBusyBlocks } from "../components/ScheduleBusyBlocks";
+import { ScheduleRequestDialog } from "../components/ScheduleRequestDialog";
+
+export function ScheduleScreen({
+  mode,
+  embedded = false,
+  showHelp = true,
+  ref,
+  overview,
+}: ScheduleScreenProps) {
+  const editor = useScheduleEditor({ mode });
+  const {
+    selectPractice,
+    setPracticeId,
+    showScheduleHelp,
+    hideScheduleHelp,
+    zone,
+    practices,
+    selectedPracticeId,
+    selectedPractice,
+    associationRequests,
+    pendingAssociation,
+    rejectedAssociation,
+    saved,
+    draft,
+    busy,
+    setEffectiveDate,
+    today,
+    startsFrom,
+    hasChanges,
+    suggestion,
+    suggestedTimes,
+    offerSuggestion,
+    applySuggestion,
+    update,
+    conflict,
+    approvalRequired,
+    scheduleRequest,
+    busyBlocks,
+    busyOverlaps,
+    batchingHints,
+    remoteChanged,
+    dismissConflict,
+    confirmConflict,
+    startFromSuggestedDate,
+  } = editor;
+  const workplace = workplaceCopy[selectedPractice?.facility_kind ?? "unknown"];
+  const captions =
+    mode === "clinic"
+      ? { title: workplace.schedule, hours: workplace.hours }
+      : scheduleCaptions[mode];
+  const capacity = scheduleCapacity(draft, mode);
+  const {
+    duration,
+    perDay,
+    maxBuffer,
+    clinicSplit,
+    totalSlots,
+    appQuota,
+    walkinQuota,
+    autoLimitMax,
+  } = capacity;
+  const presets: readonly number[] = durationPresets[mode];
+  // Custom opens for a saved length that is not one of the quick choices.
+  const [customChosen, setCustomDuration] = useState(false);
+  const customDuration = customChosen || !presets.includes(duration);
+  const setDuration = (value: number) =>
+    update({ [durationField[mode]]: value });
+  const [requestOpen, setRequestOpen] = useState(false);
+  // Request the doctor chose to edit; a newer pending request locks again.
+  const [editingRequestId, setEditingRequestId] = useState<string | null>(null);
+  const pendingRequest =
+    approvalRequired && scheduleRequest?.status === "pending"
+      ? scheduleRequest
+      : undefined;
+  const locked = Boolean(
+    pendingRequest && editingRequestId !== pendingRequest.id
   );
-}
-export function ScheduleScreen() {
-  const savedSchedule = useDoctorStore((s) => s.schedule);
-  const save = useDoctorStore((s) => s.saveSchedule);
-  const [draft, setDraft] = useState<Schedule>(savedSchedule);
-  useEffect(() => {
-    setDraft(savedSchedule);
-  }, [savedSchedule]);
-  const [message, setMessage] = useState("");
-  const [error, setError] = useState("");
-  const update = (changes: Partial<Schedule>) => {
-    setDraft((current) => ({ ...current, ...changes }));
-    setMessage("");
-    setError("");
-  };
-  const slots = previewSlots(draft);
-  const timeValid =
-    Number.isFinite(minutes(draft.start)) &&
-    Number.isFinite(minutes(draft.end));
-  return (
-    <DoctorScreen
-      title="Manage Schedule"
-      subtitle="Define your working hours and booking preferences"
-      background="#F6F9F9"
-    >
-      <Panel>
-        <Heading style={{ fontSize: 13 }}>Working Days</Heading>
-        <View style={{ ...ui.row, gap: 4, justifyContent: "space-between" }}>
-          {[
-            "Monday",
-            "Tuesday",
-            "Wednesday",
-            "Thursday",
-            "Friday",
-            "Saturday",
-            "Sunday",
-          ].map((day, index) => (
-            <Pressable
-              key={day}
-              accessibilityRole="checkbox"
-              accessibilityLabel={day}
-              accessibilityState={{ checked: draft.days.includes(index) }}
-              onPress={() =>
-                update({
-                  days: draft.days.includes(index)
-                    ? draft.days.filter((d) => d !== index)
-                    : [...draft.days, index],
-                })
-              }
-              style={{
-                flex: 1,
-                maxWidth: 46,
-                minHeight: 44,
-                borderRadius: 24,
-                borderWidth: 1,
-                borderColor: palette.primary,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: draft.days.includes(index)
-                  ? palette.primary
-                  : "white",
-              }}
-            >
-              <Label
-                style={{
-                  color: draft.days.includes(index) ? "white" : palette.primary,
-                }}
-              >
-                {day[0]}
-              </Label>
-            </Pressable>
-          ))}
-        </View>
+  // Embedded editors share one page; the page asks before discarding them.
+  const leavePrompt = useDiscardChangesPrompt(embedded ? false : hasChanges);
+  useImperativeHandle(
+    ref,
+    () => ({ hasUnpublishedChanges: () => hasChanges }),
+    [hasChanges]
+  );
+  const lockedStyle = scheduleFieldAvailability(locked);
+  // In-person auto-accept stays within the app booking slots.
+  const autoAcceptSettings = (
+    <ScheduleAutoAcceptControls
+      draft={draft}
+      update={update}
+      mode={mode}
+      busy={busy}
+      clinicSplit={clinicSplit}
+      autoLimitMax={autoLimitMax}
+    />
+  );
+  const editRequest = () => setEditingRequestId(pendingRequest?.id ?? null);
+  const publishBar = (
+    <SchedulePublishing
+      editor={editor}
+      mode={mode}
+      locked={locked}
+      onEdit={editRequest}
+      onShowRequest={() => setRequestOpen(true)}
+    />
+  );
+  const helpPanel =
+    showScheduleHelp && showHelp ? (
+      <Panel style={{ gap: 8 }}>
+        <Label variant="label">How your schedule works</Label>
+        <Label variant="caption" muted>
+          Choose your days and hours, then the appointment length. Publishing
+          creates the next 30 days of appointment times; unavailable time and
+          existing appointments are respected.
+        </Label>
+        <Button
+          theme="doctor"
+          variant="ghost"
+          label="Got it"
+          onPress={hideScheduleHelp}
+        />
       </Panel>
-      <Panel>
-        <View style={ui.between}>
-          <Heading style={{ fontSize: 13 }}>Clinic Hours</Heading>
-          <Label style={{ color: palette.primary, fontSize: 13 }}>
-            {timeValid
-              ? `${formatTime(minutes(draft.start))} – ${formatTime(minutes(draft.end))}`
-              : "Enter valid hours"}
+    ) : null;
+  const content = (
+    <>
+      <ScheduleWorkplaceSelection
+        embedded={embedded}
+        practices={practices}
+        selectedPracticeId={selectedPracticeId}
+        selectPractice={selectPractice}
+        selectedPractice={selectedPractice}
+        helpPanel={helpPanel}
+      />
+      {remoteChanged ? (
+        <View accessibilityLiveRegion="polite">
+          <Label muted>
+            This schedule was updated in another app. Your edits are kept and
+            will be merged with that update when you publish.
           </Label>
         </View>
-        <View style={ui.row}>
-          <Input
-            label="Start Time"
-            accessibilityLabel="Start Time"
-            value={draft.start}
-            onChangeText={(start) => update({ start })}
-            placeholder="09:00"
-            maxLength={5}
-            containerStyle={ui.flex}
-          />
-          <Input
-            label="End Time"
-            accessibilityLabel="End Time"
-            value={draft.end}
-            onChangeText={(end) => update({ end })}
-            placeholder="17:00"
-            maxLength={5}
-            containerStyle={ui.flex}
+      ) : null}
+      {embedded ? null : (
+        <ScheduleAdjustmentNotices onSelectPractice={setPracticeId} />
+      )}
+      <ScheduleApprovalNotices
+        editor={editor}
+        requestOpen={requestOpen}
+        onClose={() => setRequestOpen(false)}
+        onEdit={editRequest}
+        editingRequest={Boolean(
+          pendingRequest && editingRequestId === pendingRequest.id
+        )}
+      />
+      <ScheduleConflictDialog
+        preview={conflict}
+        busy={busy}
+        onClose={dismissConflict}
+        onConfirm={confirmConflict}
+        onStartFromSuggestedDate={startFromSuggestedDate}
+      />
+      {saved.isLoading ? (
+        <Skeleton theme="doctor" height={72} radius={12} />
+      ) : null}
+
+      {/* 1. When you're available */}
+      <View {...lockedStyle}>
+        <WorkingDaysPanel
+          selectedDays={draft.days}
+          onToggleDay={(index) =>
+            update({
+              days: draft.days.includes(index)
+                ? draft.days.filter((d) => d !== index)
+                : [...draft.days, index],
+            })
+          }
+        />
+      </View>
+      <View {...lockedStyle}>
+        <ClinicHoursPanel
+          title={captions.hours}
+          start={draft.start}
+          end={draft.end}
+          blocks={draft.timeBlocks}
+          disabled={busy}
+          onUpdate={update}
+        />
+        <ScheduleBusyBlocks blocks={busyBlocks} overlaps={busyOverlaps} />
+        {batchingHints.map((hint) => (
+          <Label variant="caption" key={hint} muted>
+            Tip: {hint}
+          </Label>
+        ))}
+
+        {/* 2. Appointments */}
+        <ScheduleAppointmentSettings
+          mode={mode}
+          presets={presets}
+          customDuration={customDuration}
+          duration={duration}
+          busy={busy}
+          setCustomDuration={setCustomDuration}
+          setDuration={setDuration}
+          perDay={perDay}
+          draft={draft}
+          offerSuggestion={offerSuggestion}
+          suggestion={suggestion}
+          suggestedTimes={suggestedTimes}
+          applySuggestion={applySuggestion}
+          update={update}
+          totalSlots={totalSlots}
+          appQuota={appQuota}
+          walkinQuota={walkinQuota}
+          autoAcceptSettings={autoAcceptSettings}
+        />
+
+        {/* 3. Fee */}
+        <ConsultationChargesPanel
+          mode={mode}
+          inPersonTitle={workplace.visitFee}
+          draft={draft}
+          onUpdate={update}
+        />
+
+        <ScheduleAdvancedSettings
+          mode={mode}
+          autoAcceptSettings={autoAcceptSettings}
+          draft={draft}
+          update={update}
+          busy={busy}
+          maxBuffer={maxBuffer}
+          selectedPractice={selectedPractice}
+          selectedPracticeId={selectedPracticeId}
+          startsFrom={startsFrom}
+          setEffectiveDate={setEffectiveDate}
+          zone={zone}
+          today={today}
+        />
+      </View>
+      {overview}
+
+      <ScheduleAssociationNotice
+        embedded={embedded}
+        selectedPracticeId={selectedPracticeId}
+        associationRequests={associationRequests}
+        practices={practices}
+        pendingAssociation={pendingAssociation}
+        rejectedAssociation={rejectedAssociation}
+        leavePrompt={leavePrompt}
+      />
+    </>
+  );
+  if (embedded)
+    return (
+      <View style={{ gap: 16 }}>
+        <Heading>{captions.title}</Heading>
+        {helpPanel}
+        {content}
+        <Panel style={{ gap: 8 }}>{publishBar}</Panel>
+      </View>
+    );
+  return (
+    <DoctorScreen
+      title={captions.title}
+      background={palette.subtle}
+      bottomNav={false}
+      footer={publishBar}
+    >
+      {content}
+    </DoctorScreen>
+  );
+}
+
+function ScheduleWorkplaceSelection({
+  embedded,
+  practices,
+  selectedPracticeId,
+  selectPractice,
+  selectedPractice,
+  helpPanel,
+}: {
+  embedded: boolean;
+  practices: ReturnType<typeof useScheduleEditor>["practices"];
+  selectedPracticeId: string | null;
+  selectPractice: (practice: ClinicPractice) => void;
+  selectedPractice: ReturnType<typeof useScheduleEditor>["selectedPractice"];
+  helpPanel: import("react").JSX.Element | null;
+}) {
+  return embedded ? null : (
+    <>
+      {practices.isLoading ? (
+        <Loader theme="doctor" style={{ minHeight: 40 }} />
+      ) : null}
+      {practices.data && practices.data.length > 1 ? (
+        <ScheduleSection title="Your workplace">
+          <Label variant="caption" muted>
+            Select your clinic or hospital.
+          </Label>
+          <View style={ui.wrap}>
+            {(practices.data as ClinicPractice[]).map(
+              (practice: ClinicPractice) => (
+                <Choice
+                  key={practice.practice_id}
+                  label={practice.facility_name}
+                  selected={selectedPracticeId === practice.practice_id}
+                  onPress={() => selectPractice(practice)}
+                />
+              )
+            )}
+          </View>
+        </ScheduleSection>
+      ) : null}
+      {selectedPractice ? (
+        <Label muted>
+          {selectedPractice.facility_name}
+          {selectedPractice.verified ? "" : " · awaiting verification"}
+        </Label>
+      ) : null}
+      {helpPanel}
+    </>
+  );
+}
+
+function ScheduleAssociationNotice({
+  embedded,
+  selectedPracticeId,
+  associationRequests,
+  practices,
+  pendingAssociation,
+  rejectedAssociation,
+  leavePrompt,
+}: {
+  embedded: boolean;
+  selectedPracticeId: string | null;
+  associationRequests: ReturnType<
+    typeof useScheduleEditor
+  >["associationRequests"];
+  practices: ReturnType<typeof useScheduleEditor>["practices"];
+  pendingAssociation: ReturnType<
+    typeof useScheduleEditor
+  >["pendingAssociation"];
+  rejectedAssociation: ReturnType<
+    typeof useScheduleEditor
+  >["rejectedAssociation"];
+  leavePrompt: {
+    visible: boolean;
+    keepEditing: () => void;
+    discard: () => void;
+  };
+}) {
+  if (embedded) return null;
+  const loading = practices.isLoading || associationRequests.isLoading;
+  const message = scheduleAssociationMessage(
+    pendingAssociation,
+    rejectedAssociation,
+    practices.isError || associationRequests.isError
+  );
+  return (
+    <>
+      {!selectedPracticeId && associationRequests.isLoading ? (
+        <Loader theme="doctor" style={{ minHeight: 40 }} />
+      ) : null}
+      {!loading && !selectedPracticeId ? <Label muted>{message}</Label> : null}
+      <AppDialog
+        theme="doctor"
+        visible={leavePrompt.visible}
+        title="Discard changes?"
+        description="Your schedule edits are not published. If you leave now, they are lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        onConfirm={leavePrompt.discard}
+        onClose={leavePrompt.keepEditing}
+      />
+    </>
+  );
+}
+
+function ScheduleAppointmentSettings({
+  mode,
+  presets,
+  customDuration,
+  duration,
+  busy,
+  setCustomDuration,
+  setDuration,
+  perDay,
+  draft,
+  offerSuggestion,
+  suggestion,
+  suggestedTimes,
+  applySuggestion,
+  update,
+  totalSlots,
+  appQuota,
+  walkinQuota,
+  autoAcceptSettings,
+}: {
+  mode: "clinic" | "online" | "home";
+  presets: readonly number[];
+  customDuration: boolean;
+  duration: number;
+  busy: boolean;
+  setCustomDuration: import("react").Dispatch<
+    import("react").SetStateAction<boolean>
+  >;
+  setDuration: (value: number) => void;
+  perDay: number;
+  draft: ReturnType<typeof useScheduleEditor>["draft"];
+  offerSuggestion: boolean;
+  suggestion: number | null;
+  suggestedTimes: string[];
+  applySuggestion: () => void;
+  update: (changes: Partial<import("../../../types/doctor").Schedule>) => void;
+  totalSlots: number;
+  appQuota: number;
+  walkinQuota: number;
+  autoAcceptSettings: import("react").JSX.Element;
+}) {
+  const homeVisit = mode === "home";
+  const durationLabel = homeVisit ? "Visit length" : "Appointment length";
+  const cadence = duration + (homeVisit ? (draft.homeTravelBuffer ?? 0) : 0);
+  return (
+    <ScheduleSection title="Appointments">
+      <View style={{ gap: 8 }}>
+        <Label variant="label">{durationLabel}</Label>
+        <View style={ui.wrap}>
+          {presets.map((value) => (
+            <Chip
+              key={value}
+              theme="doctor"
+              variant="radio"
+              label={`${value} min`}
+              selected={!customDuration && duration === value}
+              disabled={busy}
+              onPress={() => {
+                setCustomDuration(false);
+                setDuration(value);
+              }}
+            />
+          ))}
+          <Chip
+            theme="doctor"
+            variant="radio"
+            label="Custom"
+            selected={customDuration}
+            disabled={busy}
+            onPress={() => setCustomDuration(true)}
           />
         </View>
-      </Panel>
-      <Panel>
-        <Range
-          title="Slot Duration"
-          value={draft.duration}
-          min={10}
-          max={60}
-          step={5}
-          suffix="minutes"
-          onChange={(duration) => update({ duration })}
-        />
-      </Panel>
-      <Panel>
-        <Heading style={{ fontSize: 13 }}>Daily Slot Limits</Heading>
-        <Range
-          title="Online appointments"
+        {customDuration ? (
+          <ClockDurationPicker
+            label={durationLabel}
+            value={duration}
+            min={mode === "home" ? 30 : 5}
+            max={120}
+            theme="doctor"
+            disabled={busy}
+            onChange={setDuration}
+          />
+        ) : null}
+        <Label variant="caption" muted>
+          {perDay} appointment {perDay === 1 ? "time" : "times"} a day, every{" "}
+          {cadence} min
+        </Label>
+      </View>
+      {offerSuggestion ? (
+        <View style={[ui.between, { flexWrap: "wrap" }]}>
+          <Label variant="caption" muted style={{ flex: 1, minWidth: 160 }}>
+            {suggestion} minutes fits {suggestedTimes.length} appointment times
+            in your hours.
+          </Label>
+          <Button
+            theme="doctor"
+            variant="outline"
+            label={`Use ${suggestion} min`}
+            disabled={busy}
+            onPress={applySuggestion}
+          />
+        </View>
+      ) : null}
+      {mode === "online" ? (
+        <NumberSetting
+          title="Daily booking limit"
+          stepper
+          disabled={busy}
           value={draft.online}
-          min={1}
-          max={15}
-          suffix="slots"
+          min={0}
+          max={100}
+          suffix="bookings"
           onChange={(online) => update({ online })}
         />
-        <Range
-          title="Walk-in appointments"
-          value={draft.walkIn}
-          min={1}
-          max={15}
-          suffix="slots"
-          onChange={(walkIn) => update({ walkIn })}
-        />
-      </Panel>
-      <Panel>
-        <Heading style={{ fontSize: 13 }}>
-          Slot Preview ({slots.length} slots/day)
-        </Heading>
-        <View style={ui.wrap}>
-          {slots.map((slot) => (
-            <View
-              key={slot}
-              style={{
-                borderWidth: 1,
-                borderColor: palette.primary,
-                backgroundColor: palette.surface,
-                borderRadius: 6,
-                paddingHorizontal: 9,
-                paddingVertical: 5,
-              }}
-            >
-              <Label style={{ color: palette.header, fontSize: 12 }}>
-                {slot}
-              </Label>
-            </View>
-          ))}
-        </View>
-        {!slots.length && (
-          <Label muted>Adjust clinic hours to preview available slots.</Label>
-        )}
-      </Panel>
-      <Panel>
-        <View style={ui.between}>
-          <Heading style={{ fontSize: 13 }}>Auto Accept Bookings</Heading>
-          <Switch
-            accessibilityLabel="Auto Accept Bookings"
-            value={draft.autoAccept}
-            onValueChange={(autoAccept) => update({ autoAccept })}
-            trackColor={{ false: "#D1D5DB", true: palette.primary }}
+      ) : null}
+      {mode === "clinic" ? (
+        <View style={{ gap: 12 }}>
+          <View style={ui.between}>
+            <Label variant="label">Time slots a day</Label>
+            <Label variant="label">{totalSlots}</Label>
+          </View>
+          {perDay > totalSlots ? (
+            <Label variant="caption" muted>
+              Your hours fit {perDay} times; up to {totalSlots} can be booked a
+              day.
+            </Label>
+          ) : null}
+          <NumberSetting
+            title="App booking slots"
+            stepper
+            disabled={busy}
+            value={appQuota}
+            min={0}
+            max={totalSlots}
+            suffix="slots"
+            hint="Patients book these times in the app. When they are all taken, the app shows booking closed for that day."
+            onChange={(clinicApp) => update({ clinicApp })}
           />
+          <NumberSetting
+            title="Walk-in limit"
+            stepper
+            disabled={busy}
+            value={walkinQuota}
+            min={0}
+            max={totalSlots - appQuota}
+            suffix="walk-ins"
+            hint="Reception registers walk-ins into the next free time, in order from the start of your hours. App-booked times are kept for those patients."
+            onChange={(clinicWalkin) => update({ clinicWalkin })}
+          />
+          <ClinicCapacityBar app={appQuota} walkin={walkinQuota} />
+          {autoAcceptSettings}
         </View>
-        <Label muted style={{ fontSize: 12 }}>
-          {draft.autoAccept
-            ? `New bookings will be auto-accepted up to ${draft.autoLimit} per day.`
-            : "All new bookings will need manual approval."}
-        </Label>
-        {draft.autoAccept && (
-          <>
-            <Range
-              title="Daily auto-accept limit"
-              value={draft.autoLimit}
-              min={1}
-              max={50}
-              suffix="bookings"
-              onChange={(autoLimit) => update({ autoLimit })}
-            />
-            {[
-              "Bookings are accepted instantly under limit",
-              "Bookings beyond the limit will need manual approval",
-            ].map((text) => (
-              <View key={text} style={ui.row}>
-                <Check size={14} color={palette.primary} />
-                <Label muted style={{ fontSize: 12, flex: 1 }}>
-                  {text}
-                </Label>
-              </View>
-            ))}
-          </>
-        )}
-      </Panel>
-      <Panel>
+      ) : null}
+      {mode === "home" ? (
         <View style={ui.between}>
-          <Heading style={{ fontSize: 13 }}>Home Visit Appointments</Heading>
+          <Label>Accept home visits</Label>
           <Switch
             accessibilityLabel="Home Visit Appointments"
             value={draft.homeVisits}
@@ -278,54 +589,370 @@ export function ScheduleScreen() {
             trackColor={{ false: "#D1D5DB", true: palette.primary }}
           />
         </View>
-        <Label muted style={{ fontSize: 12 }}>
-          {draft.homeVisits
-            ? "Patients can request home visit appointments."
-            : "Home visit bookings are disabled. Clinic and online appointments remain available."}
+      ) : null}
+      {mode === "online" ? (
+        <Label variant="caption" muted>
+          Changing the daily limit does not change appointment times.
         </Label>
-      </Panel>
-      <Panel>
-        <Heading style={{ fontSize: 13 }}>Consultation Charges</Heading>
-        {(
-          [
-            ["Online Consultation", "onlineFee"],
-            ["Clinic Visit", "clinicFee"],
-            ["Home Visit", "homeFee"],
-          ] as const
-        ).map(([title, key]) => (
-          <View key={key} style={ui.between}>
-            <Label style={{ fontSize: 13, flex: 1 }}>{title}</Label>
-            <Label>₹</Label>
-            <Input
-              accessibilityLabel={`${title} charge in rupees`}
-              value={draft[key]}
-              onChangeText={(value) => update({ [key]: value })}
-              keyboardType="decimal-pad"
-              containerStyle={{ width: 100 }}
-            />
-          </View>
-        ))}
-        <Label muted style={{ fontSize: 12 }}>
-          Patients will see these charges while booking
-        </Label>
-      </Panel>
-      {!!error && <Label style={ui.error}>{error}</Label>}
-      {!!message && <Label style={ui.success}>{message}</Label>}
-      <Button
-        theme="doctor"
-        label="Save Schedule"
-        leftIcon={<Calendar size={17} color="white" />}
-        onPress={() => {
-          const problem = scheduleError(draft);
-          if (problem) {
-            setError(problem);
-            return;
-          }
-          save({ ...draft, days: [...draft.days] });
-          setMessage("Schedule saved for this demo session.");
-          setError("");
-        }}
-      />
-    </DoctorScreen>
+      ) : null}
+    </ScheduleSection>
   );
+}
+
+function ScheduleAdvancedSettings({
+  mode,
+  autoAcceptSettings,
+  draft,
+  update,
+  busy,
+  maxBuffer,
+  selectedPractice,
+  selectedPracticeId,
+  startsFrom,
+  setEffectiveDate,
+  zone,
+  today,
+}: {
+  mode: "clinic" | "online" | "home";
+  autoAcceptSettings: import("react").JSX.Element;
+  draft: ReturnType<typeof useScheduleEditor>["draft"];
+  update: (changes: Partial<import("../../../types/doctor").Schedule>) => void;
+  busy: boolean;
+  maxBuffer: number;
+  selectedPractice: ReturnType<typeof useScheduleEditor>["selectedPractice"];
+  selectedPracticeId: string | null;
+  startsFrom: string;
+  setEffectiveDate: (date: string) => void;
+  zone: string | undefined;
+  today: string;
+}) {
+  return (
+    <Accordion
+      title="More options"
+      subtitle={
+        mode === "home"
+          ? "Auto-accept, travel and start date"
+          : mode === "clinic"
+            ? "Start date"
+            : "Auto-accept and start date"
+      }
+      theme="doctor"
+      variant="outlined"
+      contentStyle={{ gap: 16 }}
+    >
+      {mode !== "clinic" ? autoAcceptSettings : null}
+      {mode === "home" ? (
+        <View style={{ gap: 12 }}>
+          {draft.homeVisits ? (
+            <Input
+              label="Travel radius from practice (km)"
+              accessibilityLabel="Home visit travel radius in kilometres"
+              value={draft.homeRadius}
+              onChangeText={(homeRadius) => update({ homeRadius })}
+              keyboardType="decimal-pad"
+            />
+          ) : null}
+          <NumberSetting
+            title="Travel buffer before and after each block"
+            stepper
+            step={5}
+            disabled={busy}
+            value={draft.homeTravelBuffer ?? 0}
+            min={0}
+            max={maxBuffer}
+            suffix="minutes"
+            hint={
+              maxBuffer === 0
+                ? "No buffer fits: your home-visit hours reach midnight or blocks touch. Leave a gap to add travel time."
+                : `Up to ${maxBuffer} min fits your home-visit hours.`
+            }
+            onChange={(homeTravelBuffer) => update({ homeTravelBuffer })}
+          />
+        </View>
+      ) : null}
+      {selectedPractice?.verified ? (
+        <View style={{ gap: 8 }}>
+          <Heading variant="label">Apply changes from</Heading>
+          <Label variant="caption" muted>
+            Existing appointments and pending requests keep their times. Daily
+            booking limits apply when saved.
+          </Label>
+          <DatePicker
+            key={`${selectedPracticeId}:${mode}`}
+            value={startsFrom}
+            onChange={setEffectiveDate}
+            timeZone={zone}
+            minDate={today}
+            disabled={busy}
+            label="Start date"
+          />
+        </View>
+      ) : null}
+    </Accordion>
+  );
+}
+
+function ScheduleAutoAcceptControls({
+  draft,
+  update,
+  mode,
+  busy,
+  clinicSplit,
+  autoLimitMax,
+}: {
+  draft: ReturnType<typeof useScheduleEditor>["draft"];
+  update: (changes: Partial<import("../../../types/doctor").Schedule>) => void;
+  mode: "clinic" | "online" | "home";
+  busy: boolean;
+  clinicSplit: ReturnType<typeof normalizeDraft>;
+  autoLimitMax: number;
+}) {
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={ui.between}>
+        <Label>Auto-accept bookings</Label>
+        <Switch
+          accessibilityLabel="Auto Accept Bookings"
+          value={draft.autoAccept}
+          onValueChange={(autoAccept) => update({ autoAccept })}
+          trackColor={{ false: "#D1D5DB", true: palette.primary }}
+        />
+      </View>
+      <Label variant="caption" muted>
+        {mode === "clinic"
+          ? "Accepts app bookings automatically, up to your app booking slots. The limit is shared with Online and Home visits."
+          : "One daily limit shared across Clinic, Online and Home visits."}
+      </Label>
+      {draft.autoAccept ? (
+        <>
+          <NumberSetting
+            title="Shared daily auto-accept limit"
+            stepper
+            disabled={busy}
+            value={mode === "clinic" ? clinicSplit.autoLimit : draft.autoLimit}
+            min={1}
+            max={autoLimitMax}
+            suffix="bookings"
+            onChange={(autoLimit) => update({ autoLimit })}
+          />
+          {autoBookingHelpItems.map((text) => (
+            <View key={text} style={ui.row}>
+              <Check size={14} color={palette.primary} />
+              <Label variant="caption" muted style={{ flex: 1 }}>
+                {text}
+              </Label>
+            </View>
+          ))}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+type Editor = ReturnType<typeof useScheduleEditor>;
+
+const scheduleCaptions = {
+  online: { title: "Online Schedule", hours: "Online hours" },
+  home: { title: "Home Visit Schedule", hours: "Home-visit hours" },
+};
+
+const durationField = {
+  clinic: "duration",
+  online: "onlineDuration",
+  home: "homeDuration",
+} as const;
+
+function scheduleCapacity(
+  draft: Editor["draft"],
+  mode: ScheduleScreenProps["mode"]
+) {
+  const duration = draft[durationField[mode]];
+  const blocks = draft.timeBlocks ?? [{ start: draft.start, end: draft.end }];
+  const homeVisit = mode === "home";
+  const perDay = appointmentsPerDay(
+    blocks,
+    duration,
+    homeVisit ? (draft.homeTravelBuffer ?? 0) : 0
+  );
+  const maxBuffer = homeVisit ? maxTravelBufferMinutes(blocks) : 180;
+  const clinicSplit = normalizeDraft(draft, "clinic");
+  const totalSlots = clinicTimeSlots(draft);
+  const appQuota = clinicSplit.clinicApp ?? totalSlots;
+  const walkinQuota = clinicSplit.clinicWalkin ?? 0;
+  const autoLimitMax = mode === "clinic" ? Math.max(1, appQuota) : 100;
+  return {
+    duration,
+    perDay,
+    maxBuffer,
+    clinicSplit,
+    totalSlots,
+    appQuota,
+    walkinQuota,
+    autoLimitMax,
+  };
+}
+
+function schedulePublishBlocked(editor: Editor) {
+  const {
+    busy,
+    approvalChecking,
+    practices,
+    saved,
+    zone,
+    doctorProfile,
+    selectedPracticeId,
+  } = editor;
+  return (
+    busy ||
+    approvalChecking ||
+    practices.isFetching ||
+    saved.isFetching ||
+    saved.isError ||
+    !zone ||
+    doctorProfile.isError ||
+    !selectedPracticeId
+  );
+}
+
+function SchedulePublishing({
+  editor,
+  mode,
+  locked,
+  onEdit,
+  onShowRequest,
+}: {
+  editor: Editor;
+  mode: ScheduleScreenProps["mode"];
+  locked: boolean;
+  onEdit: () => void;
+  onShowRequest: () => void;
+}) {
+  const {
+    selectedPracticeId,
+    selectedPractice,
+    approvalRequired,
+    scheduleRequest,
+    startsFromLabel,
+    hasChanges,
+    changes,
+    summary,
+    draft,
+    pendingAction,
+    validate,
+    save,
+  } = editor;
+  const publishLabel = approvalRequired
+    ? "Submit for approval"
+    : selectedPractice?.verified
+      ? "Publish Schedule"
+      : "Save Schedule";
+  return (
+    <SchedulePublishBar
+      key={`${selectedPracticeId}:${mode}`}
+      publishLabel={publishLabel}
+      approvalFacility={
+        approvalRequired
+          ? (selectedPractice?.facility_name ?? "Your facility")
+          : undefined
+      }
+      startsFromLabel={startsFromLabel}
+      hasChanges={hasChanges}
+      changes={changes}
+      summary={summary}
+      pausesService={mode === "home" && !draft.homeVisits}
+      loading={pendingAction === "save"}
+      disabled={schedulePublishBlocked(editor)}
+      validate={validate}
+      onPublish={save}
+      pending={locked}
+      approvedLabel={
+        approvalRequired && scheduleRequest?.status === "approved"
+          ? `${selectedPractice?.facility_name ?? "Your facility"} approved this schedule on ${formatDisplayDate(scheduleRequest.decided_at ?? scheduleRequest.created_at)}.`
+          : undefined
+      }
+      onShowRequest={onShowRequest}
+      onEdit={onEdit}
+    />
+  );
+}
+
+function ScheduleApprovalNotices({
+  editor,
+  requestOpen,
+  editingRequest,
+  onClose,
+  onEdit,
+}: {
+  editor: Editor;
+  requestOpen: boolean;
+  editingRequest: boolean;
+  onClose: () => void;
+  onEdit: () => void;
+}) {
+  const {
+    selectedPractice,
+    approvalRequired,
+    scheduleRequest,
+    busy,
+    withdrawRequest,
+  } = editor;
+  if (!approvalRequired) return null;
+  return (
+    <>
+      {selectedPractice ? (
+        <ScheduleRequestDialog
+          visible={requestOpen}
+          request={scheduleRequest}
+          facilityName={selectedPractice.facility_name}
+          busy={busy}
+          onClose={onClose}
+          onWithdraw={(requestId) => void withdrawRequest(requestId)}
+          onEdit={onEdit}
+        />
+      ) : null}
+      {scheduleRequest?.status === "rejected" ? (
+        <Label style={{ color: palette.danger }}>
+          {selectedPractice?.facility_name ?? "Your facility"} declined your
+          last request
+          {scheduleRequest.decision_reason
+            ? `: ${scheduleRequest.decision_reason}`
+            : "."}
+        </Label>
+      ) : null}
+      {scheduleRequest?.status === "stale" ? (
+        <Label style={{ color: palette.danger }}>
+          {selectedPractice?.facility_name ?? "Your facility"} changed this
+          schedule after your request. Review the current hours and submit
+          again.
+        </Label>
+      ) : null}
+      {editingRequest ? (
+        <Label variant="caption" muted>
+          Editing your pending request. Submitting again replaces it.
+        </Label>
+      ) : null}
+    </>
+  );
+}
+
+function scheduleAssociationMessage(
+  pending: Editor["pendingAssociation"],
+  rejected: Editor["rejectedAssociation"],
+  failed: boolean
+) {
+  if (pending)
+    return `${pending.facility_name} must accept your doctor association in its Doctor Management portal before you can save a schedule.`;
+  if (rejected)
+    return `Your association with ${rejected.facility_name} was declined. Update your facility request before saving a schedule.`;
+  if (failed)
+    return "Could not load your practice status. Reopen this screen and try again.";
+  return "An active clinic or hospital association is required before you can save a schedule.";
+}
+
+function scheduleFieldAvailability(locked: boolean) {
+  return {
+    pointerEvents: locked ? ("none" as const) : ("auto" as const),
+    accessibilityState: { disabled: locked },
+    style: { gap: 16, opacity: locked ? 0.6 : 1 },
+  };
 }

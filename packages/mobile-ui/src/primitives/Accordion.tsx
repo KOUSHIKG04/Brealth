@@ -1,45 +1,12 @@
+import { AppText as Text } from "./AppText";
 import { useMobileTheme } from "../theme/MobileThemeProvider";
-import { useState, type ReactNode } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type StyleProp,
-  type TextStyle,
-  type ViewStyle,
-} from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import { ChevronDown } from "lucide-react-native";
-import { colors, fontFamilies, radius } from "@startup/design-tokens";
-import { type AppTheme } from "../utils/appTheme";
+import { colors, fontFamilies, radius, surfaces } from "@startup/design-tokens";
+import type { AccordionVariant, AccordionProps } from "../types/accordion";
 
-export type AccordionVariant = "elevated" | "outlined" | "surface" | "plain";
-
-export type AccordionProps = {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  leftIcon?: ReactNode;
-  rightIcon?: ReactNode;
-  badge?: ReactNode;
-  children: ReactNode;
-  isOpen?: boolean;
-  defaultOpen?: boolean;
-  onToggle?: (isOpen: boolean) => void;
-  variant?: AccordionVariant;
-  theme?: AppTheme;
-  disabled?: boolean;
-  separator?: boolean;
-  separatorColor?: string;
-  chevronColor?: string;
-  chevronSize?: number;
-  style?: StyleProp<ViewStyle>;
-  headerStyle?: StyleProp<ViewStyle>;
-  contentStyle?: StyleProp<ViewStyle>;
-  closedPlaceholder?: ReactNode;
-  titleStyle?: StyleProp<TextStyle>;
-  subtitleStyle?: StyleProp<TextStyle>;
-  accessibilityLabel?: string;
-};
+export type { AccordionVariant, AccordionProps } from "../types/accordion";
 
 export function Accordion({
   title,
@@ -106,34 +73,16 @@ export function Accordion({
           headerStyle,
         ]}
       >
-        <View style={styles.headerLeft}>
-          {leftIcon ? <View style={styles.leftIcon}>{leftIcon}</View> : null}
-          <View style={styles.titleContainer}>
-            {typeof title === "string" ? (
-              <Text
-                style={[
-                  styles.title,
-                  variant === "surface"
-                    ? { color: themeColors.primaryText }
-                    : undefined,
-                  titleStyle,
-                ]}
-              >
-                {title}
-              </Text>
-            ) : (
-              title
-            )}
-            {subtitle ? (
-              typeof subtitle === "string" ? (
-                <Text style={[styles.subtitle, subtitleStyle]}>{subtitle}</Text>
-              ) : (
-                subtitle
-              )
-            ) : null}
-          </View>
-          {badge ? <View style={styles.badge}>{badge}</View> : null}
-        </View>
+        <AccordionHeaderCopy
+          leftIcon={leftIcon}
+          title={title}
+          variant={variant}
+          themeColors={themeColors}
+          titleStyle={titleStyle}
+          subtitle={subtitle}
+          subtitleStyle={subtitleStyle}
+          badge={badge}
+        />
 
         <View style={styles.headerRight}>
           {rightIcon ?? (
@@ -153,35 +102,14 @@ export function Accordion({
         </View>
       </Pressable>
 
-      {open ? (
-        <View style={styles.bodyWrapper}>
-          {separator ? (
-            <View
-              style={[
-                styles.separator,
-                separatorColor
-                  ? { backgroundColor: separatorColor }
-                  : undefined,
-              ]}
-            />
-          ) : null}
-          <View style={[styles.content, contentStyle]}>{children}</View>
-        </View>
-      ) : closedPlaceholder ? (
-        <View style={styles.bodyWrapper}>
-          {separator ? (
-            <View
-              style={[
-                styles.separator,
-                separatorColor
-                  ? { backgroundColor: separatorColor }
-                  : undefined,
-              ]}
-            />
-          ) : null}
-          {closedPlaceholder}
-        </View>
-      ) : null}
+      <AccordionBody
+        open={open}
+        separator={separator}
+        separatorColor={separatorColor}
+        contentStyle={contentStyle}
+        children={children}
+        closedPlaceholder={closedPlaceholder}
+      />
     </View>
   );
 }
@@ -195,12 +123,7 @@ function getVariantStyle(
       return {
         backgroundColor: theme.surface,
         borderRadius: radius.md,
-        shadowColor: colors.ui.shadow,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.08,
-        shadowRadius: 6,
-        elevation: 3,
-        borderWidth: 0,
+        ...surfaces.card,
       };
     case "surface":
       return {
@@ -220,8 +143,7 @@ function getVariantStyle(
       return {
         backgroundColor: theme.surface,
         borderRadius: radius.md,
-        borderWidth: 1,
-        borderColor: theme.border,
+        ...surfaces.card,
       };
   }
 }
@@ -302,3 +224,106 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
 });
+
+function AccordionHeaderCopy({
+  leftIcon,
+  title,
+  variant,
+  themeColors,
+  titleStyle,
+  subtitle,
+  subtitleStyle,
+  badge,
+}: {
+  leftIcon: import("react").ReactNode;
+  title: import("react").ReactNode;
+  variant: AccordionVariant;
+  themeColors: ReturnType<typeof useMobileTheme>;
+  titleStyle: import("react-native").StyleProp<
+    import("react-native").TextStyle
+  >;
+  subtitle: import("react").ReactNode;
+  subtitleStyle: import("react-native").StyleProp<
+    import("react-native").TextStyle
+  >;
+  badge: import("react").ReactNode;
+}) {
+  return (
+    <View style={styles.headerLeft}>
+      {leftIcon ? <View style={styles.leftIcon}>{leftIcon}</View> : null}
+      <View style={styles.titleContainer}>
+        {typeof title === "string" ? (
+          <Text
+            variant="cardHeading"
+            style={[
+              styles.title,
+              variant === "surface"
+                ? { color: themeColors.primaryText }
+                : undefined,
+              titleStyle,
+            ]}
+          >
+            {title}
+          </Text>
+        ) : (
+          title
+        )}
+        {subtitle ? (
+          typeof subtitle === "string" ? (
+            <Text
+              variant="cardHeading"
+              style={[styles.subtitle, subtitleStyle]}
+            >
+              {subtitle}
+            </Text>
+          ) : (
+            subtitle
+          )
+        ) : null}
+      </View>
+      {badge ? <View style={styles.badge}>{badge}</View> : null}
+    </View>
+  );
+}
+
+function AccordionBody({
+  open,
+  separator,
+  separatorColor,
+  contentStyle,
+  children,
+  closedPlaceholder,
+}: {
+  open: boolean;
+  separator: boolean;
+  separatorColor: string | undefined;
+  contentStyle: import("react-native").StyleProp<ViewStyle>;
+  children: import("react").ReactNode;
+  closedPlaceholder: import("react").ReactNode;
+}) {
+  return open ? (
+    <View style={styles.bodyWrapper}>
+      {separator ? (
+        <View
+          style={[
+            styles.separator,
+            separatorColor ? { backgroundColor: separatorColor } : undefined,
+          ]}
+        />
+      ) : null}
+      <View style={[styles.content, contentStyle]}>{children}</View>
+    </View>
+  ) : closedPlaceholder ? (
+    <View style={styles.bodyWrapper}>
+      {separator ? (
+        <View
+          style={[
+            styles.separator,
+            separatorColor ? { backgroundColor: separatorColor } : undefined,
+          ]}
+        />
+      ) : null}
+      {closedPlaceholder}
+    </View>
+  ) : null;
+}
