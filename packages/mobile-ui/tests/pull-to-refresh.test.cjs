@@ -211,6 +211,9 @@ test("short vertical lists can refresh; horizontal strips preserve their scrolli
     "expo-linear-gradient": { LinearGradient: "Gradient" },
     "@startup/design-tokens": { colors: { ui: { fade: "#ffffff" } } },
     "./PullToRefresh": { PullToRefresh: "PullToRefresh" },
+    "../utils/fadedScrollConstants": load("utils/fadedScrollConstants.ts", {
+      "@startup/design-tokens": { colors: { ui: { fade: "#ffffff" } } },
+    }),
   });
   const refresh = async () => {};
   const vertical = FadedScrollView({

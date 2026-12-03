@@ -70,8 +70,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 18,
     gap: 16,
-    elevation: 0,
-    shadowOpacity: 0,
     boxShadow: "none",
   },
 });

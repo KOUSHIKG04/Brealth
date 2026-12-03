@@ -80,10 +80,11 @@ export function useUnavailableTimeManager(practiceId: string | undefined) {
       return chosen.length === 0 || chosen.length === 3 ? ["all"] : chosen;
     });
   }
+  const selectedScopes = new Set(scopes);
   const scopeLabel = scopes.includes("all")
     ? "all services"
     : filters
-        .filter(([value]) => scopes.includes(value))
+        .filter(([value]) => selectedScopes.has(value))
         .map(([, label]) => label)
         .join(" and ");
   const [date, setDate] = useState("");

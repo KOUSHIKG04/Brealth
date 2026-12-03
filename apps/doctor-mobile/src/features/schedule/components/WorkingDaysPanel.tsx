@@ -11,6 +11,7 @@ export function WorkingDaysPanel({
   selectedDays,
   onToggleDay,
 }: WorkingDaysPanelProps) {
+  const selectedDaySet = new Set(selectedDays);
   return (
     <ScheduleSection title="Working days">
       <FadedScrollView
@@ -23,19 +24,19 @@ export function WorkingDaysPanel({
             key={day}
             accessibilityRole="checkbox"
             accessibilityLabel={day}
-            accessibilityState={{ checked: selectedDays.includes(index) }}
+            accessibilityState={{ checked: selectedDaySet.has(index) }}
             onPress={() => onToggleDay(index)}
             style={{
               width: 54,
               height: 64,
               borderRadius: 14,
               borderWidth: 1,
-              borderColor: selectedDays.includes(index)
+              borderColor: selectedDaySet.has(index)
                 ? palette.dark
                 : palette.border,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: selectedDays.includes(index)
+              backgroundColor: selectedDaySet.has(index)
                 ? palette.dark
                 : palette.white,
             }}
@@ -43,9 +44,7 @@ export function WorkingDaysPanel({
             <Label
               variant="label"
               style={{
-                color: selectedDays.includes(index)
-                  ? palette.white
-                  : palette.text,
+                color: selectedDaySet.has(index) ? palette.white : palette.text,
               }}
             >
               {day.slice(0, 3)}

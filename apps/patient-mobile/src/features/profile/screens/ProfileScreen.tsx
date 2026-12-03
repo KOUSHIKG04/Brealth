@@ -85,53 +85,11 @@ export function ProfileScreen({ onBackPress }: ProfileScreenProps) {
             </Pressable>
           }
         />
-        <Card
-          theme="patient"
-          variant="plain"
-          borderRadius={0}
-          padding={0}
-          gap={0}
-          style={styles.profileCard}
-        >
-          <LinearGradient
-            pointerEvents="none"
-            style={StyleSheet.absoluteFill}
-            colors={gradients.patientBanner.colors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          />
-          {detail.isLoading ? (
-            <View style={styles.identityLoading}>
-              <Skeleton width={88} height={88} radius={44} />
-              <View style={styles.identityLoadingCopy}>
-                <Skeleton width="80%" height={26} />
-                <Skeleton width={116} height={44} />
-              </View>
-            </View>
-          ) : (
-            <ProfileIdentity
-              initials={name
-                .split(/\s+/)
-                .slice(0, 2)
-                .map((part) => part[0])
-                .join("")
-                .toUpperCase()}
-              inverse
-              name={name}
-              gender={detail.data?.gender}
-              photoUrl={profilePhoto.data}
-            >
-              <ProfileStats
-                age={
-                  detail.data?.age_years == null
-                    ? "—"
-                    : `${detail.data.age_years} yrs`
-                }
-                blood={detail.data?.blood_group ?? "—"}
-              />
-            </ProfileIdentity>
-          )}
-        </Card>
+        <PatientIdentityCard
+          detail={detail}
+          name={name}
+          profilePhoto={profilePhoto}
+        />
         <FadedScrollView
           onRefresh={refresh}
           refreshTheme="patient"
@@ -167,93 +125,7 @@ export function ProfileScreen({ onBackPress }: ProfileScreenProps) {
           </View>
 
           <View style={styles.section}>
-            <Accordion
-              title="Personal details"
-              defaultOpen
-              theme="patient"
-              variant="plain"
-              leftIcon={
-                <View style={[styles.actionIcon, styles.detailsIcon]}>
-                  <UserRound size={21} color={colors.white} />
-                </View>
-              }
-              style={[styles.cardSurface, styles.detailsAccordion]}
-              headerStyle={styles.detailsHeader}
-              titleStyle={styles.personalTitle}
-              contentStyle={styles.detailsBody}
-              separatorColor={colors.border}
-              chevronColor={colors.patient.textSecondary}
-              chevronSize={24}
-            >
-              {detail.isLoading ? (
-                <View style={styles.detailLoading}>
-                  <Skeleton height={18} width="70%" />
-                  <Skeleton height={18} width="85%" />
-                  <Skeleton height={18} width="60%" />
-                </View>
-              ) : (
-                <View style={styles.details}>
-                  <ContactDetail
-                    icon={
-                      <Phone size={18} color={colors.patient.primaryDark} />
-                    }
-                    label="Phone number"
-                    value={detail.data?.contact_phone || "Not added"}
-                  />
-                  <ContactDetail
-                    icon={<Mail size={18} color={colors.patient.primaryDark} />}
-                    label="Email"
-                    value={detail.data?.email || "Not added"}
-                  />
-                  <ContactDetail
-                    icon={
-                      <UserRound size={18} color={colors.patient.primaryDark} />
-                    }
-                    label="Gender"
-                    value={detail.data?.gender || "Not added"}
-                  />
-                  <ContactDetail
-                    icon={
-                      <MapPin size={18} color={colors.patient.primaryDark} />
-                    }
-                    label="Address"
-                    value={
-                      detail.data?.address
-                        ? [
-                            detail.data.address.building,
-                            detail.data.address.line1,
-                            detail.data.address.line2,
-                            detail.data.address.city,
-                            detail.data.address.state,
-                            detail.data.address.pincode,
-                          ]
-                            .filter(Boolean)
-                            .join(", ")
-                        : "Not added"
-                    }
-                  />
-                  {detail.isError ? (
-                    <Button
-                      label="Retry profile"
-                      loading={detail.isFetching}
-                      variant="outline"
-                      onPress={() => void detail.refetch()}
-                    />
-                  ) : null}
-                </View>
-              )}
-              <Button
-                theme="patient"
-                label="Edit profile"
-                variant="outline"
-                leftIcon={
-                  <Pencil size={15} color={colors.patient.primaryDark} />
-                }
-                onPress={() => router.push("/(app)/edit-profile")}
-                style={styles.editButton}
-                labelStyle={styles.editLabel}
-              />
-            </Accordion>
+            <PatientContactDetails detail={detail} />
           </View>
 
           <View style={styles.section}>
@@ -333,5 +205,153 @@ export function ProfileScreen({ onBackPress }: ProfileScreenProps) {
         <SettingsView onBack={() => setCurrentView("profile")} />
       </View>
     </View>
+  );
+}
+
+function PatientIdentityCard({
+  detail,
+  name,
+  profilePhoto,
+}: {
+  detail: ReturnType<typeof usePatientProfile>["detail"];
+  name: string;
+  profilePhoto: ReturnType<typeof usePatientProfile>["profilePhoto"];
+}) {
+  return (
+    <Card
+      theme="patient"
+      variant="plain"
+      borderRadius={0}
+      padding={0}
+      gap={0}
+      style={styles.profileCard}
+    >
+      <LinearGradient
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        colors={gradients.patientBanner.colors}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 0 }}
+      />
+      {detail.isLoading ? (
+        <View style={styles.identityLoading}>
+          <Skeleton width={88} height={88} radius={44} />
+          <View style={styles.identityLoadingCopy}>
+            <Skeleton width="80%" height={26} />
+            <Skeleton width={116} height={44} />
+          </View>
+        </View>
+      ) : (
+        <ProfileIdentity
+          initials={name
+            .split(/\s+/)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join("")
+            .toUpperCase()}
+          inverse
+          name={name}
+          gender={detail.data?.gender}
+          photoUrl={profilePhoto.data}
+        >
+          <ProfileStats
+            age={
+              detail.data?.age_years == null
+                ? "—"
+                : `${detail.data.age_years} yrs`
+            }
+            blood={detail.data?.blood_group ?? "—"}
+          />
+        </ProfileIdentity>
+      )}
+    </Card>
+  );
+}
+
+function PatientContactDetails({
+  detail,
+}: {
+  detail: ReturnType<typeof usePatientProfile>["detail"];
+}) {
+  return (
+    <Accordion
+      title="Personal details"
+      defaultOpen
+      theme="patient"
+      variant="plain"
+      leftIcon={
+        <View style={[styles.actionIcon, styles.detailsIcon]}>
+          <UserRound size={21} color={colors.white} />
+        </View>
+      }
+      style={[styles.cardSurface, styles.detailsAccordion]}
+      headerStyle={styles.detailsHeader}
+      titleStyle={styles.personalTitle}
+      contentStyle={styles.detailsBody}
+      separatorColor={colors.border}
+      chevronColor={colors.patient.textSecondary}
+      chevronSize={24}
+    >
+      {detail.isLoading ? (
+        <View style={styles.detailLoading}>
+          <Skeleton height={18} width="70%" />
+          <Skeleton height={18} width="85%" />
+          <Skeleton height={18} width="60%" />
+        </View>
+      ) : (
+        <View style={styles.details}>
+          <ContactDetail
+            icon={<Phone size={18} color={colors.patient.primaryDark} />}
+            label="Phone number"
+            value={detail.data?.contact_phone || "Not added"}
+          />
+          <ContactDetail
+            icon={<Mail size={18} color={colors.patient.primaryDark} />}
+            label="Email"
+            value={detail.data?.email || "Not added"}
+          />
+          <ContactDetail
+            icon={<UserRound size={18} color={colors.patient.primaryDark} />}
+            label="Gender"
+            value={detail.data?.gender || "Not added"}
+          />
+          <ContactDetail
+            icon={<MapPin size={18} color={colors.patient.primaryDark} />}
+            label="Address"
+            value={
+              detail.data?.address
+                ? [
+                    detail.data.address.building,
+                    detail.data.address.line1,
+                    detail.data.address.line2,
+                    detail.data.address.city,
+                    detail.data.address.state,
+                    detail.data.address.pincode,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")
+                : "Not added"
+            }
+          />
+          {detail.isError ? (
+            <Button
+              label="Retry profile"
+              loading={detail.isFetching}
+              variant="outline"
+              onPress={() => void detail.refetch()}
+            />
+          ) : null}
+        </View>
+      )}
+      <Button
+        theme="patient"
+        label="Edit profile"
+        variant="outline"
+        leftIcon={<Pencil size={15} color={colors.patient.primaryDark} />}
+        onPress={() => router.push("/(app)/edit-profile")}
+        style={styles.editButton}
+        labelStyle={styles.editLabel}
+      />
+    </Accordion>
   );
 }

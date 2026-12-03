@@ -104,46 +104,19 @@ export function AppointmentRecoveryDialog({
               </AppText>
               <AppText>{description}</AppText>
               {loading ? <Loader theme={theme} /> : null}
-              {times !== undefined && !loading && !error ? (
-                <>
-                  {times.length ? (
-                    <>
-                      <Dropdown
-                        theme={theme}
-                        label="New date"
-                        value={day}
-                        options={days}
-                        disabled={busy}
-                        onValueChange={(value) => {
-                          setDay(value);
-                          setTarget("");
-                        }}
-                      />
-                      <Dropdown
-                        theme={theme}
-                        label="New time"
-                        value={targetWindowId}
-                        options={times
-                          .filter((time) => time.day === day)
-                          .map((time) => ({
-                            value: time.value,
-                            label: time.label,
-                          }))}
-                        disabled={busy || !day}
-                        onValueChange={setTarget}
-                      />
-                      {selected ? (
-                        <AppText>Consultation fee: {selected.fee}</AppText>
-                      ) : null}
-                    </>
-                  ) : (
-                    <AppText>
-                      No replacement times are available. Try again later or
-                      contact the clinic.
-                    </AppText>
-                  )}
-                </>
-              ) : null}
+              <AppointmentRecoveryFields
+                times={times}
+                loading={loading}
+                error={error}
+                theme={theme}
+                day={day}
+                days={days}
+                busy={busy}
+                setDay={setDay}
+                setTarget={setTarget}
+                targetWindowId={targetWindowId}
+                selected={selected}
+              />
               <Input
                 label={requireReason ? "Reason" : "Note (optional)"}
                 value={reason}
@@ -194,4 +167,71 @@ export function AppointmentRecoveryDialog({
       </KeyboardAvoidingView>
     </ModalSurface>
   );
+}
+
+function AppointmentRecoveryFields({
+  times,
+  loading,
+  error,
+  theme,
+  day,
+  days,
+  busy,
+  setDay,
+  setTarget,
+  targetWindowId,
+  selected,
+}: {
+  times: RecoveryTimeChoice[] | undefined;
+  loading: boolean;
+  error: string | undefined;
+  theme: "patient" | "doctor";
+  day: string;
+  days: { value: string; label: string }[];
+  busy: boolean;
+  setDay: import("react").Dispatch<import("react").SetStateAction<string>>;
+  setTarget: import("react").Dispatch<import("react").SetStateAction<string>>;
+  targetWindowId: string;
+  selected: RecoveryTimeChoice | undefined;
+}) {
+  return times !== undefined && !loading && !error ? (
+    <>
+      {times.length ? (
+        <>
+          <Dropdown
+            theme={theme}
+            label="New date"
+            value={day}
+            options={days}
+            disabled={busy}
+            onValueChange={(value) => {
+              setDay(value);
+              setTarget("");
+            }}
+          />
+          <Dropdown
+            theme={theme}
+            label="New time"
+            value={targetWindowId}
+            options={times
+              .filter((time) => time.day === day)
+              .map((time) => ({
+                value: time.value,
+                label: time.label,
+              }))}
+            disabled={busy || !day}
+            onValueChange={setTarget}
+          />
+          {selected ? (
+            <AppText>Consultation fee: {selected.fee}</AppText>
+          ) : null}
+        </>
+      ) : (
+        <AppText>
+          No replacement times are available. Try again later or contact the
+          clinic.
+        </AppText>
+      )}
+    </>
+  ) : null;
 }

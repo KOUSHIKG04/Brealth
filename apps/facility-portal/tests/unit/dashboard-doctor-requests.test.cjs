@@ -87,6 +87,7 @@ test("dashboard alerts once for a new incoming request and keeps its query facil
         return refs[slot];
       },
       useEffect: (fn) => effects.push(fn),
+      useState: (initial) => [initial(), () => {}],
     },
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "next/link": { __esModule: true, default: "Link" },
@@ -224,6 +225,15 @@ function weeklyRosterFixture(doctors) {
       },
       "react/jsx-runtime": { jsx, jsxs: jsx },
       "next/link": "Link",
+      "@startup/contracts": {
+        localDateKey: (date, timezone) =>
+          new Intl.DateTimeFormat("sv-SE", {
+            timeZone: timezone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(date),
+      },
       "lucide-react": new Proxy({}, { get: (_target, key) => key }),
       "@startup/web-ui/components/ui/button": { Button: "Button" },
     }
@@ -232,7 +242,14 @@ function weeklyRosterFixture(doctors) {
     Array.isArray(node)
       ? node.flatMap(flatten)
       : node && typeof node === "object"
-        ? [node, ...flatten(node.props?.children)]
+        ? [
+            node,
+            ...flatten(
+              node.type?.name === "WeeklyScheduleTable"
+                ? node.type(node.props)
+                : node.props?.children
+            ),
+          ]
         : [node];
   return {
     render(data = doctors) {
@@ -262,7 +279,7 @@ test("weekly roster keeps seven dates and clinic availability for every visible 
   assert.ok(nodes.includes("Doctor A"));
   assert.ok(nodes.includes("Doctor B"));
   const days = nodes.filter(
-    (node) => node?.props?.role === "columnheader" && node.props["aria-label"]
+    (node) => node?.type === "th" && node.props["aria-label"]
   );
   assert.equal(days.length, 7);
   assert.match(days[0].props["aria-label"], /Monday/);
@@ -271,7 +288,7 @@ test("weekly roster keeps seven dates and clinic availability for every visible 
     days.filter((node) => node.props["aria-current"] === "date").length,
     1
   );
-  const cells = nodes.filter((node) => node?.props?.role === "cell");
+  const cells = nodes.filter((node) => node?.type === "td");
   assert.equal(cells.length, 14);
   assert.equal(
     cells.filter((node) =>
@@ -293,7 +310,7 @@ test("weekly roster keeps seven dates and clinic availability for every visible 
   );
   const empty = fixture.render([]);
   assert.equal(
-    empty.some((node) => node?.props?.role === "table"),
+    empty.some((node) => node?.type === "table"),
     false
   );
   assert.ok(
@@ -313,7 +330,7 @@ test("large weekly rosters paginate, search all doctors and recover from no matc
   }));
   const fixture = weeklyRosterFixture(doctors);
   let nodes = fixture.render();
-  assert.equal(nodes.filter((node) => node?.props?.role === "cell").length, 35);
+  assert.equal(nodes.filter((node) => node?.type === "td").length, 35);
   assert.ok(nodes.includes("Doctor 1"));
   assert.equal(nodes.includes("Doctor 6"), false);
   nodes
@@ -327,7 +344,7 @@ test("large weekly rosters paginate, search all doctors and recover from no matc
     .props.onClick();
   nodes = fixture.render();
   assert.ok(nodes.includes("Doctor 12"));
-  assert.equal(nodes.filter((node) => node?.props?.role === "cell").length, 14);
+  assert.equal(nodes.filter((node) => node?.type === "td").length, 14);
   assert.equal(
     nodes.find((node) => node?.props?.["aria-label"] === "Next doctors").props
       .disabled,
@@ -338,7 +355,7 @@ test("large weekly rosters paginate, search all doctors and recover from no matc
     .props.onChange({ target: { value: "Doctor 2" } });
   nodes = fixture.render();
   assert.ok(nodes.includes("Doctor 2"));
-  assert.equal(nodes.filter((node) => node?.props?.role === "cell").length, 7);
+  assert.equal(nodes.filter((node) => node?.type === "td").length, 7);
   assert.equal(
     nodes.find((node) => node?.props?.["aria-label"] === "Previous doctors")
       .props.disabled,
@@ -349,13 +366,13 @@ test("large weekly rosters paginate, search all doctors and recover from no matc
     .props.onChange({ target: { value: "No match" } });
   nodes = fixture.render();
   assert.ok(nodes.includes("No doctors match your search."));
-  assert.equal(nodes.filter((node) => node?.props?.role === "cell").length, 0);
+  assert.equal(nodes.filter((node) => node?.type === "td").length, 0);
   nodes
     .find((node) => node?.props?.children === "Clear search")
     .props.onClick();
   nodes = fixture.render();
   assert.ok(nodes.includes("Doctor 1"));
-  assert.equal(nodes.filter((node) => node?.props?.role === "cell").length, 35);
+  assert.equal(nodes.filter((node) => node?.type === "td").length, 35);
   nodes
     .find((node) => node?.type === "input")
     .props.onChange({ target: { value: "cardiology" } });

@@ -212,54 +212,15 @@ export function NotificationDrawer({
         >
           <Header title="Notification" app={app} onBackPress={onClose} />
 
-          <View style={styles.drawerSubheader}>
-            <Text
-              variant="label"
-              style={styles.unreadCountText}
-              numberOfLines={1}
-            >
-              {notifications.filter((n) => !n.read).length > 0
-                ? `${notifications.filter((n) => !n.read).length} new notification${
-                    notifications.filter((n) => !n.read).length > 1 ? "s" : ""
-                  }`
-                : "All caught up"}
-            </Text>
-            <View style={styles.subheaderActions}>
-              {notifications.some((n) => !n.read) ? (
-                <Pressable
-                  accessibilityLabel="Mark all as read"
-                  accessibilityRole="button"
-                  onPress={onMarkAllRead}
-                  hitSlop={8}
-                  style={styles.markReadButton}
-                >
-                  <Text variant="label" style={styles.markReadText}>
-                    Mark all read
-                  </Text>
-                </Pressable>
-              ) : null}
-              <Dropdown
-                theme={app}
-                accessibilityLabel="Filter notifications"
-                value={filter}
-                onValueChange={setFilter}
-                options={[
-                  { label: "All", value: "all" },
-                  { label: "Unread", value: "unread" },
-                  { label: "Read", value: "read" },
-                  { label: "Important", value: "important" },
-                  { label: "Emergency", value: "emergency" },
-                ]}
-                compact
-                chevronSize={12}
-                chevronColor={palette.dark}
-                containerStyle={styles.filterContainer}
-                triggerStyle={styles.filterTrigger}
-                valueStyle={styles.filterText}
-                menuWidth={176}
-              />
-            </View>
-          </View>
+          <NotificationDrawerToolbar
+            styles={styles}
+            notifications={notifications}
+            onMarkAllRead={onMarkAllRead}
+            app={app}
+            filter={filter}
+            setFilter={setFilter}
+            palette={palette}
+          />
 
           <FlatList
             data={filteredNotifications}
@@ -298,5 +259,70 @@ export function NotificationDrawer({
         </Animated.View>
       </View>
     </ModalSurface>
+  );
+}
+
+function NotificationDrawerToolbar({
+  styles,
+  notifications,
+  onMarkAllRead,
+  app,
+  filter,
+  setFilter,
+  palette,
+}: {
+  styles: ReturnType<typeof createNotificationStyles>;
+  notifications: readonly NotificationItem[];
+  onMarkAllRead: () => void;
+  app: import("@startup/design-tokens").MobileThemeName;
+  filter: string;
+  setFilter: import("react").Dispatch<import("react").SetStateAction<string>>;
+  palette: ReturnType<typeof notificationPalette>;
+}) {
+  return (
+    <View style={styles.drawerSubheader}>
+      <Text variant="label" style={styles.unreadCountText} numberOfLines={1}>
+        {notifications.filter((n) => !n.read).length > 0
+          ? `${notifications.filter((n) => !n.read).length} new notification${
+              notifications.filter((n) => !n.read).length > 1 ? "s" : ""
+            }`
+          : "All caught up"}
+      </Text>
+      <View style={styles.subheaderActions}>
+        {notifications.some((n) => !n.read) ? (
+          <Pressable
+            accessibilityLabel="Mark all as read"
+            accessibilityRole="button"
+            onPress={onMarkAllRead}
+            hitSlop={8}
+            style={styles.markReadButton}
+          >
+            <Text variant="label" style={styles.markReadText}>
+              Mark all read
+            </Text>
+          </Pressable>
+        ) : null}
+        <Dropdown
+          theme={app}
+          accessibilityLabel="Filter notifications"
+          value={filter}
+          onValueChange={setFilter}
+          options={[
+            { label: "All", value: "all" },
+            { label: "Unread", value: "unread" },
+            { label: "Read", value: "read" },
+            { label: "Important", value: "important" },
+            { label: "Emergency", value: "emergency" },
+          ]}
+          compact
+          chevronSize={12}
+          chevronColor={palette.dark}
+          containerStyle={styles.filterContainer}
+          triggerStyle={styles.filterTrigger}
+          valueStyle={styles.filterText}
+          menuWidth={176}
+        />
+      </View>
+    </View>
   );
 }

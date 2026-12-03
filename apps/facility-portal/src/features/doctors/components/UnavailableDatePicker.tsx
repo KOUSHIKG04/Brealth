@@ -2,6 +2,7 @@
 
 import type { UnavailableDatePickerProps } from "../types/unavailableDatePicker";
 import { Calendar } from "@startup/web-ui/components/ui/calendar";
+import { localDateKey } from "@startup/contracts";
 
 export function UnavailableDatePicker({
   value,
@@ -11,12 +12,7 @@ export function UnavailableDatePicker({
   minDate,
   label = "Select date",
 }: UnavailableDatePickerProps) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(new Date(), timeZone);
   const firstDay = minDate ?? today;
   // Parse calendar dates locally so the selected day never shifts with UTC conversion.
   const asDate = (date: string) => {

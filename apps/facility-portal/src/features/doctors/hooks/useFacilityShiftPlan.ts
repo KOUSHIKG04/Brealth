@@ -10,6 +10,7 @@ import {
   submitFacilityShiftPlan,
 } from "../server/scheduleActions";
 import type { Mode } from "../types/facilityDoctorScheduleScreen";
+import { localDateKey } from "@startup/contracts";
 
 /** A doctor's shift rotation for one service, published by facility staff. */
 export function useFacilityShiftPlan(practiceId: string, mode: Mode) {
@@ -24,12 +25,7 @@ export function useFacilityShiftPlan(practiceId: string, mode: Mode) {
     (plan) => plan.service_mode === mode
   );
   const timezone = data?.timezone ?? "Asia/Kolkata";
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(new Date(), timezone);
   const refresh = () =>
     Promise.all([
       client.invalidateQueries({ queryKey: ["facility-shift-plans"] }),

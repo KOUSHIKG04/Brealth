@@ -2,8 +2,19 @@
 
 import * as React from "react";
 import { cn } from "cn";
-import * as RechartsPrimitive from "recharts";
-import type { TooltipValueType } from "recharts";
+import type * as RechartsPrimitive from "recharts";
+
+const ResponsiveContainer = React.lazy(async () => ({
+  default: (await import("recharts")).ResponsiveContainer,
+}));
+
+const RechartsTooltip = React.lazy(async () => ({
+  default: (await import("recharts")).Tooltip,
+}));
+
+const RechartsLegend = React.lazy(async () => ({
+  default: (await import("recharts")).Legend,
+}));
 
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const;
@@ -72,11 +83,11 @@ function ChartContainer({
         {...props}
       >
         <ChartStyle id={chartId} config={config} />
-        <RechartsPrimitive.ResponsiveContainer
-          initialDimension={initialDimension}
-        >
-          {children}
-        </RechartsPrimitive.ResponsiveContainer>
+        <React.Suspense fallback={null}>
+          <ResponsiveContainer initialDimension={initialDimension}>
+            {children}
+          </ResponsiveContainer>
+        </React.Suspense>
       </div>
     </ChartContext.Provider>
   );
@@ -123,7 +134,15 @@ ${colorConfig
   return <style>{css}</style>;
 };
 
-const ChartTooltip = RechartsPrimitive.Tooltip;
+function ChartTooltip(
+  props: React.ComponentProps<typeof RechartsPrimitive.Tooltip>
+) {
+  return (
+    <React.Suspense fallback={null}>
+      <RechartsTooltip {...props} />
+    </React.Suspense>
+  );
+}
 
 function ChartTooltipContent({
   active,
@@ -148,7 +167,7 @@ function ChartTooltipContent({
     labelKey?: string;
   } & Omit<
     RechartsPrimitive.DefaultTooltipContentProps<
-      TooltipValueType,
+      RechartsPrimitive.TooltipValueType,
       TooltipNameType
     >,
     "accessibilityLayer"
@@ -202,7 +221,11 @@ function ChartTooltipContent({
 
             return (
               <div
-                key={item.dataKey ?? item.name ?? key}
+                key={
+                  typeof item.dataKey === "function"
+                    ? (item.name ?? key)
+                    : (item.dataKey ?? item.name ?? key)
+                }
                 className={cn(
                   "[&>svg]:text-muted-foreground flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5",
                   indicator === "dot" && "items-center"
@@ -266,7 +289,15 @@ function ChartTooltipContent({
   );
 }
 
-const ChartLegend = RechartsPrimitive.Legend;
+function ChartLegend(
+  props: React.ComponentProps<typeof RechartsPrimitive.Legend>
+) {
+  return (
+    <React.Suspense fallback={null}>
+      <RechartsLegend {...props} />
+    </React.Suspense>
+  );
+}
 
 function ChartLegendContent({
   className,
@@ -300,7 +331,11 @@ function ChartLegendContent({
 
           return (
             <div
-              key={item.dataKey ?? item.value ?? key}
+              key={
+                typeof item.dataKey === "function"
+                  ? (item.value ?? key)
+                  : (item.dataKey ?? item.value ?? key)
+              }
               className={cn(
                 "[&>svg]:text-muted-foreground flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3"
               )}

@@ -13,6 +13,7 @@ import {
 } from "@startup/web-ui/components/ui/dialog";
 import { useAppointmentRecovery } from "../hooks/useAppointmentRecovery";
 import { AppointmentPaymentPanel } from "./AppointmentPaymentPanel";
+import { appointmentMoney } from "@startup/contracts";
 
 export function AppointmentRecoveryDialog({
   item,
@@ -203,74 +204,69 @@ function RecoveryTimeChoices({
   dayKey: (value: string) => string;
   selected: SelectedTime;
 }) {
+  if (intent !== "reschedule") return null;
+  if (times.isLoading) return <p role="status">Loading available times…</p>;
+  if (times.isError) {
+    return (
+      <div>
+        <p role="alert">Could not load available times.</p>
+        <Button variant="outline" onClick={() => void times.refetch()}>
+          Retry
+        </Button>
+      </div>
+    );
+  }
+  if (!days.length)
+    return <p className="text-sm">No replacement times are available.</p>;
+
   return (
     <>
-      {intent === "reschedule" ? (
-        times.isLoading ? (
-          <p role="status">Loading available times…</p>
-        ) : times.isError ? (
-          <div>
-            <p role="alert">Could not load available times.</p>
-            <Button variant="outline" onClick={() => void times.refetch()}>
-              Retry
-            </Button>
-          </div>
-        ) : days.length ? (
-          <>
-            <label className="block space-y-2 text-sm">
-              <span>New date</span>
-              <select
-                className={recoveryField}
-                value={day}
-                disabled={pending}
-                onChange={(event) => {
-                  setDay(event.target.value);
-                  setTarget("");
-                }}
-              >
-                <option value="">Choose date</option>
-                {days.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-2 text-sm">
-              <span>New time</span>
-              <select
-                className={recoveryField}
-                value={target}
-                disabled={pending || !day}
-                onChange={(event) => setTarget(event.target.value)}
-              >
-                <option value="">Choose time</option>
-                {times.data
-                  ?.filter((slot) => dayKey(slot.starts_at) === day)
-                  .map((slot) => (
-                    <option key={slot.window_id} value={slot.window_id}>
-                      {new Date(slot.starts_at).toLocaleTimeString("en-IN", {
-                        timeZone: slot.timezone,
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            {selected ? (
-              <p className="text-sm">
-                Consultation fee:{" "}
-                {new Intl.NumberFormat("en-IN", {
-                  style: "currency",
-                  currency: selected.currency,
-                }).format(Number(selected.fee_minor) / 100)}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-sm">No replacement times are available.</p>
-        )
+      <label className="block space-y-2 text-sm">
+        <span>New date</span>
+        <select
+          className={recoveryField}
+          value={day}
+          disabled={pending}
+          onChange={(event) => {
+            setDay(event.target.value);
+            setTarget("");
+          }}
+        >
+          <option value="">Choose date</option>
+          {days.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block space-y-2 text-sm">
+        <span>New time</span>
+        <select
+          className={recoveryField}
+          value={target}
+          disabled={pending || !day}
+          onChange={(event) => setTarget(event.target.value)}
+        >
+          <option value="">Choose time</option>
+          {times.data
+            ?.filter((slot) => dayKey(slot.starts_at) === day)
+            .map((slot) => (
+              <option key={slot.window_id} value={slot.window_id}>
+                {new Date(slot.starts_at).toLocaleTimeString("en-IN", {
+                  timeZone: slot.timezone,
+                  hour: "numeric",
+                  minute: "2-digit",
+                })}
+              </option>
+            ))}
+        </select>
+      </label>
+      {selected ? (
+        <p className="text-sm">
+          Consultation fee:{" "}
+          {appointmentMoney(Number(selected.fee_minor), selected.currency)}
+        </p>
       ) : null}
     </>
   );

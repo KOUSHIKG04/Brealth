@@ -66,155 +66,7 @@ export async function PaymentsScreen({ beforeId }: { beforeId?: string }) {
           receipts record money already received by the company.
         </p>
       </header>
-      <section
-        aria-label="Payment ledger"
-        className="bg-card overflow-hidden rounded-xl border"
-      >
-        <div className="border-b px-5 py-4">
-          <h2 className="font-semibold">Payment ledger</h2>
-          <p className="text-muted-foreground text-sm">
-            Latest 100 records on this page. Transfers and bank settlements have
-            separate statuses.
-          </p>
-        </div>
-        {!entries.length ? (
-          <p className="p-5 text-sm">No payments are recorded yet.</p>
-        ) : (
-          <ul className="divide-y">
-            {entries.map((e) => (
-              <li key={e.id} className="space-y-3 px-5 py-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-medium">
-                      {e.recipient_name ?? "Recipient setup pending"}
-                    </h3>
-                    <p className="text-muted-foreground text-sm">
-                      {e.scope_kind === "practice"
-                        ? "Consultation"
-                        : "Ambulance"}{" "}
-                      · Booking {e.resource_id.slice(-8)} ·{" "}
-                      {e.method === "gateway" ? "Online" : "Collected directly"}{" "}
-                      · {e.mode}
-                    </p>
-                  </div>
-                  <PaymentStatusLabel>
-                    {payoutStatusLabel(e)}
-                  </PaymentStatusLabel>
-                </div>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm lg:grid-cols-4">
-                  {[
-                    ["Collected", appointmentMoney(e.gross_minor)],
-                    ["Refunded", appointmentMoney(e.refunded_minor)],
-                    [
-                      "Company fee",
-                      e.company_minor === null
-                        ? "Not configured"
-                        : appointmentMoney(e.company_minor),
-                    ],
-                    [
-                      "Provider share",
-                      e.provider_minor === null
-                        ? "Not configured"
-                        : appointmentMoney(e.provider_minor),
-                    ],
-                  ].map(([label, value]) => (
-                    <div key={label} className="min-w-0">
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 font-semibold [overflow-wrap:anywhere] tabular-nums">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {e.transfer_id ? (
-                  <p className="text-muted-foreground text-sm break-all">
-                    Transfer {e.transfer_id}
-                    {e.settlement_id
-                      ? ` · Settlement ${e.settlement_id}`
-                      : ""}{" "}
-                    · Route fee {appointmentMoney(e.route_fees_minor)} · Route
-                    tax {appointmentMoney(e.route_tax_minor)}
-                  </p>
-                ) : null}
-                {(e.cash_credit_minor ?? 0) > 0 ? (
-                  <p className="text-sm">
-                    Company owes a cash commission adjustment of{" "}
-                    {appointmentMoney(e.cash_credit_minor!)}. Reconcile it
-                    separately.
-                  </p>
-                ) : null}
-                <details>
-                  <summary className="focus-visible:outline-ring cursor-pointer py-2 text-sm font-medium focus-visible:outline-2">
-                    Manage this payment
-                  </summary>
-                  <div className="mt-2 max-w-lg space-y-4">
-                    {e.commission_bps === null || !e.recipient_id ? (
-                      <PaymentForm label="Apply current recipient and fee">
-                        <input
-                          type="hidden"
-                          name="action"
-                          value="apply_terms"
-                        />
-                        <input type="hidden" name="entryId" value={e.id} />
-                        <p className="text-muted-foreground text-sm">
-                          Apply the currently configured terms to this
-                          previously unconfigured payment. Existing configured
-                          payments keep their original terms.
-                        </p>
-                        <Note />
-                      </PaymentForm>
-                    ) : null}
-                    {e.method === "gateway" ? (
-                      <PaymentForm label="Check / process provider payment">
-                        <input
-                          type="hidden"
-                          name="action"
-                          value="process_payout"
-                        />
-                        <input type="hidden" name="entryId" value={e.id} />
-                      </PaymentForm>
-                    ) : e.complete && (e.cash_due_minor ?? 0) > 0 ? (
-                      <PaymentForm
-                        label={`Confirm company received ${appointmentMoney(e.cash_due_minor!)}`}
-                      >
-                        <input
-                          type="hidden"
-                          name="action"
-                          value="cash_receipt"
-                        />
-                        <input type="hidden" name="entryId" value={e.id} />
-                        <input
-                          type="hidden"
-                          name="expectedAmount"
-                          value={e.cash_due_minor!}
-                        />
-                        <Field
-                          name="reference"
-                          label="Unique bank / receipt reference"
-                        />
-                        <Note />
-                      </PaymentForm>
-                    ) : null}
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex gap-4 border-t px-5 py-3 text-sm">
-          <Link href="/payments" className="underline underline-offset-4">
-            Latest records
-          </Link>
-          {entries.length === 100 ? (
-            <Link
-              href={`/payments?before=${entries.at(-1)!.id}`}
-              className="underline underline-offset-4"
-            >
-              Older records
-            </Link>
-          ) : null}
-        </div>
-      </section>
+      <PaymentLedger entries={entries} />
       <section className="grid items-start gap-8 xl:grid-cols-2">
         <div className="bg-card space-y-5 rounded-xl border p-4 sm:p-6">
           <h2 className="text-lg font-semibold">
@@ -355,5 +207,150 @@ export async function PaymentsScreen({ beforeId }: { beforeId?: string }) {
         </PaymentForm>
       </section>
     </div>
+  );
+}
+
+function PaymentLedger({
+  entries,
+}: Pick<
+  NonNullable<Awaited<ReturnType<typeof loadCompanyPayments>>>,
+  "entries"
+>) {
+  return (
+    <section
+      aria-label="Payment ledger"
+      className="bg-card overflow-hidden rounded-xl border"
+    >
+      <div className="border-b px-5 py-4">
+        <h2 className="font-semibold">Payment ledger</h2>
+        <p className="text-muted-foreground text-sm">
+          Latest 100 records on this page. Transfers and bank settlements have
+          separate statuses.
+        </p>
+      </div>
+      {!entries.length ? (
+        <p className="p-5 text-sm">No payments are recorded yet.</p>
+      ) : (
+        <ul className="divide-y">
+          {entries.map((e) => (
+            <li key={e.id} className="space-y-3 px-5 py-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-medium">
+                    {e.recipient_name ?? "Recipient setup pending"}
+                  </h3>
+                  <p className="text-muted-foreground text-sm">
+                    {e.scope_kind === "practice" ? "Consultation" : "Ambulance"}{" "}
+                    · Booking {e.resource_id.slice(-8)} ·{" "}
+                    {e.method === "gateway" ? "Online" : "Collected directly"} ·{" "}
+                    {e.mode}
+                  </p>
+                </div>
+                <PaymentStatusLabel>{payoutStatusLabel(e)}</PaymentStatusLabel>
+              </div>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm lg:grid-cols-4">
+                {[
+                  ["Collected", appointmentMoney(e.gross_minor)],
+                  ["Refunded", appointmentMoney(e.refunded_minor)],
+                  [
+                    "Company fee",
+                    e.company_minor === null
+                      ? "Not configured"
+                      : appointmentMoney(e.company_minor),
+                  ],
+                  [
+                    "Provider share",
+                    e.provider_minor === null
+                      ? "Not configured"
+                      : appointmentMoney(e.provider_minor),
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="mt-1 font-semibold [overflow-wrap:anywhere] tabular-nums">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {e.transfer_id ? (
+                <p className="text-muted-foreground text-sm break-all">
+                  Transfer {e.transfer_id}
+                  {e.settlement_id ? ` · Settlement ${e.settlement_id}` : ""} ·
+                  Route fee {appointmentMoney(e.route_fees_minor)} · Route tax{" "}
+                  {appointmentMoney(e.route_tax_minor)}
+                </p>
+              ) : null}
+              {(e.cash_credit_minor ?? 0) > 0 ? (
+                <p className="text-sm">
+                  Company owes a cash commission adjustment of{" "}
+                  {appointmentMoney(e.cash_credit_minor!)}. Reconcile it
+                  separately.
+                </p>
+              ) : null}
+              <details>
+                <summary className="focus-visible:outline-ring cursor-pointer py-2 text-sm font-medium focus-visible:outline-2">
+                  Manage this payment
+                </summary>
+                <div className="mt-2 max-w-lg space-y-4">
+                  {e.commission_bps === null || !e.recipient_id ? (
+                    <PaymentForm label="Apply current recipient and fee">
+                      <input type="hidden" name="action" value="apply_terms" />
+                      <input type="hidden" name="entryId" value={e.id} />
+                      <p className="text-muted-foreground text-sm">
+                        Apply the currently configured terms to this previously
+                        unconfigured payment. Existing configured payments keep
+                        their original terms.
+                      </p>
+                      <Note />
+                    </PaymentForm>
+                  ) : null}
+                  {e.method === "gateway" ? (
+                    <PaymentForm label="Check / process provider payment">
+                      <input
+                        type="hidden"
+                        name="action"
+                        value="process_payout"
+                      />
+                      <input type="hidden" name="entryId" value={e.id} />
+                    </PaymentForm>
+                  ) : e.complete && (e.cash_due_minor ?? 0) > 0 ? (
+                    <PaymentForm
+                      label={`Confirm company received ${appointmentMoney(e.cash_due_minor!)}`}
+                    >
+                      <input type="hidden" name="action" value="cash_receipt" />
+                      <input type="hidden" name="entryId" value={e.id} />
+                      <input
+                        type="hidden"
+                        name="expectedAmount"
+                        value={e.cash_due_minor!}
+                      />
+                      <Field
+                        name="reference"
+                        label="Unique bank / receipt reference"
+                      />
+                      <Note />
+                    </PaymentForm>
+                  ) : null}
+                </div>
+              </details>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-4 border-t px-5 py-3 text-sm">
+        <Link href="/payments" className="underline underline-offset-4">
+          Latest records
+        </Link>
+        {entries.length === 100 ? (
+          <Link
+            href={`/payments?before=${entries.at(-1)!.id}`}
+            className="underline underline-offset-4"
+          >
+            Older records
+          </Link>
+        ) : null}
+      </div>
+    </section>
   );
 }

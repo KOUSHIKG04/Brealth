@@ -21,6 +21,7 @@ import {
   fullScheduleDateFormatter,
   weekRangeFormatter,
 } from "../utils/dashboardConstants";
+import { localDateKey } from "@startup/contracts";
 
 function getDoctorInitials(name: string): string {
   const words = name
@@ -38,12 +39,7 @@ export function WeeklyDoctorSchedule({
 }: {
   doctors: DashboardScreenProps["weeklyDoctors"];
 }) {
-  const todayKey = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const todayKey = localDateKey(new Date(), "Asia/Kolkata");
   const monday = new Date(todayKey + "T12:00:00Z");
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
   const dates = scheduleDays.map(
@@ -157,150 +153,11 @@ export function WeeklyDoctorSchedule({
             tabIndex={0}
             className="border-border focus-visible:outline-ring overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-[-2px]"
           >
-            <div
-              role="table"
-              aria-label="Doctor clinic availability from Monday to Sunday"
-              className="min-w-[580px]"
-            >
-              <div role="rowgroup">
-                <div
-                  role="row"
-                  className="border-border/80 bg-muted/25 grid grid-cols-[minmax(12rem,1.7fr)_repeat(7,minmax(3.2rem,1fr))] border-b"
-                >
-                  <div
-                    role="columnheader"
-                    className="bg-card text-muted-foreground border-border/40 sticky left-0 z-10 flex items-center border-r px-4 py-3 text-xs font-semibold tracking-wider uppercase sm:px-5"
-                  >
-                    Doctor / Speciality
-                  </div>
-                  {scheduleDays.map((day, index) => {
-                    const date = dates[index];
-                    const isToday =
-                      date.toISOString().slice(0, 10) === todayKey;
-                    return (
-                      <div
-                        role="columnheader"
-                        key={day}
-                        aria-label={fullScheduleDateFormatter.format(date)}
-                        aria-current={isToday ? "date" : undefined}
-                        className={
-                          "relative flex flex-col items-center justify-center gap-1 px-1 py-2.5 text-xs transition-colors " +
-                          (isToday
-                            ? "bg-primary/10 text-primary after:bg-primary font-semibold after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-8 after:-translate-x-1/2 after:rounded-full"
-                            : "text-muted-foreground")
-                        }
-                      >
-                        <span
-                          className={
-                            "text-xs font-semibold tracking-wider uppercase " +
-                            (isToday
-                              ? "text-primary"
-                              : "text-muted-foreground/80")
-                          }
-                        >
-                          {day}
-                        </span>
-                        <span
-                          className={
-                            "flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums " +
-                            (isToday
-                              ? "bg-primary text-primary-foreground shadow-2xs"
-                              : "text-foreground/90")
-                          }
-                        >
-                          {date.getUTCDate()}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div role="rowgroup" className="divide-border/60 divide-y">
-                {pageDoctors.map((doctor, rowIndex) => (
-                  <div
-                    role="row"
-                    key={doctor.id + ":" + rowIndex}
-                    className="group hover:bg-muted/30 grid grid-cols-[minmax(12rem,1.7fr)_repeat(7,minmax(3.2rem,1fr))] items-stretch transition-colors duration-150"
-                  >
-                    <div
-                      role="rowheader"
-                      className="bg-card group-hover:bg-muted/30 border-border/40 sticky left-0 z-10 flex min-w-0 items-center gap-3 border-r px-4 py-3 transition-colors sm:px-5"
-                    >
-                      <div className="bg-primary/10 text-primary border-primary/20 flex size-9 shrink-0 items-center justify-center rounded-full border text-xs font-semibold shadow-2xs">
-                        {getDoctorInitials(doctor.name)}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <p
-                          className="text-foreground group-hover:text-primary truncate text-sm font-semibold transition-colors"
-                          title={doctor.name}
-                        >
-                          {doctor.name}
-                        </p>
-                        <p
-                          className="text-muted-foreground flex items-center gap-1.5 truncate text-xs"
-                          title={doctor.speciality || "Speciality not recorded"}
-                        >
-                          <span className="inline-block size-1.5 shrink-0 rounded-full bg-emerald-500/80" />
-                          <span className="truncate">
-                            {doctor.speciality || "Speciality not recorded"}
-                          </span>
-                        </p>
-                      </div>
-                    </div>
-
-                    {scheduleDays.map((day, index) => {
-                      const scheduled = !!doctor.days[index];
-                      const date = dates[index];
-                      const isToday =
-                        date.toISOString().slice(0, 10) === todayKey;
-                      return (
-                        <div
-                          role="cell"
-                          key={day}
-                          aria-label={
-                            doctor.name +
-                            " · " +
-                            day +
-                            " · " +
-                            (scheduled
-                              ? "Clinic scheduled"
-                              : "No published clinic shift")
-                          }
-                          title={
-                            day +
-                            ": " +
-                            (scheduled
-                              ? "Clinic scheduled"
-                              : "No published clinic shift")
-                          }
-                          className={
-                            "flex items-center justify-center px-1 py-2.5 transition-colors " +
-                            (isToday ? "bg-primary/[0.03]" : "")
-                          }
-                        >
-                          {scheduled ? (
-                            <span className="bg-primary/15 text-primary border-primary/25 inline-flex size-8 items-center justify-center rounded-lg border shadow-2xs transition-transform group-hover:scale-105">
-                              <Check
-                                aria-hidden="true"
-                                className="size-4 stroke-[2.5]"
-                              />
-                            </span>
-                          ) : (
-                            <span className="text-muted-foreground/35 group-hover:text-muted-foreground/60 inline-flex size-8 items-center justify-center rounded-lg transition-colors">
-                              <Minus
-                                aria-hidden="true"
-                                className="size-3.5 stroke-[2]"
-                              />
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
-            </div>
+            <WeeklyScheduleTable
+              doctors={pageDoctors}
+              dates={dates}
+              todayKey={todayKey}
+            />
 
             {!filtered.length ? (
               <div className="space-y-3 px-5 py-10 text-center">
@@ -397,5 +254,158 @@ export function WeeklyDoctorSchedule({
         </div>
       )}
     </section>
+  );
+}
+
+function WeeklyScheduleTable({
+  doctors,
+  dates,
+  todayKey,
+}: {
+  doctors: DashboardScreenProps["weeklyDoctors"];
+  dates: Date[];
+  todayKey: string;
+}) {
+  return (
+    <table
+      aria-label="Doctor clinic availability from Monday to Sunday"
+      className="w-full min-w-[580px] table-fixed"
+    >
+      <colgroup>
+        <col className="w-[max(12rem,19.54%)]" />
+        <col span={7} />
+      </colgroup>
+      <thead>
+        <tr className="border-border/80 bg-muted/25 border-b">
+          <th
+            scope="col"
+            className="bg-card text-muted-foreground border-border/40 sticky left-0 z-10 border-r px-4 py-3 text-left align-middle text-xs font-semibold tracking-wider uppercase sm:px-5"
+          >
+            Doctor / Speciality
+          </th>
+          {scheduleDays.map((day, index) => {
+            const date = dates[index];
+            const isToday = date.toISOString().slice(0, 10) === todayKey;
+            return (
+              <th
+                scope="col"
+                key={day}
+                aria-label={fullScheduleDateFormatter.format(date)}
+                aria-current={isToday ? "date" : undefined}
+                className={
+                  "relative px-1 py-2.5 text-center align-middle text-xs transition-colors " +
+                  (isToday
+                    ? "bg-primary/10 text-primary after:bg-primary font-semibold after:absolute after:bottom-0 after:left-1/2 after:h-0.5 after:w-8 after:-translate-x-1/2 after:rounded-full"
+                    : "text-muted-foreground")
+                }
+              >
+                <span
+                  className={
+                    "mb-1 block text-xs font-semibold tracking-wider uppercase " +
+                    (isToday ? "text-primary" : "text-muted-foreground/80")
+                  }
+                >
+                  {day}
+                </span>
+                <span
+                  className={
+                    "mx-auto flex size-7 items-center justify-center rounded-full text-xs font-semibold tabular-nums " +
+                    (isToday
+                      ? "bg-primary text-primary-foreground shadow-2xs"
+                      : "text-foreground/90")
+                  }
+                >
+                  {date.getUTCDate()}
+                </span>
+              </th>
+            );
+          })}
+        </tr>
+      </thead>
+
+      <tbody className="divide-border/60 divide-y">
+        {doctors.map((doctor, rowIndex) => (
+          <tr
+            key={doctor.id + ":" + rowIndex}
+            className="group hover:bg-muted/30 transition-colors duration-150"
+          >
+            <th
+              scope="row"
+              className="bg-card group-hover:bg-muted/30 border-border/40 sticky left-0 z-10 min-w-0 border-r px-4 py-3 text-left align-middle font-normal transition-colors sm:px-5"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="bg-primary/10 text-primary border-primary/20 flex size-9 shrink-0 items-center justify-center rounded-full border text-xs font-semibold shadow-2xs">
+                  {getDoctorInitials(doctor.name)}
+                </div>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p
+                    className="text-foreground group-hover:text-primary truncate text-sm font-semibold transition-colors"
+                    title={doctor.name}
+                  >
+                    {doctor.name}
+                  </p>
+                  <p
+                    className="text-muted-foreground flex items-center gap-1.5 truncate text-xs"
+                    title={doctor.speciality || "Speciality not recorded"}
+                  >
+                    <span className="inline-block size-1.5 shrink-0 rounded-full bg-emerald-500/80" />
+                    <span className="truncate">
+                      {doctor.speciality || "Speciality not recorded"}
+                    </span>
+                  </p>
+                </div>
+              </div>
+            </th>
+
+            {scheduleDays.map((day, index) => {
+              const scheduled = !!doctor.days[index];
+              const date = dates[index];
+              const isToday = date.toISOString().slice(0, 10) === todayKey;
+              return (
+                <td
+                  key={day}
+                  aria-label={
+                    doctor.name +
+                    " · " +
+                    day +
+                    " · " +
+                    (scheduled
+                      ? "Clinic scheduled"
+                      : "No published clinic shift")
+                  }
+                  title={
+                    day +
+                    ": " +
+                    (scheduled
+                      ? "Clinic scheduled"
+                      : "No published clinic shift")
+                  }
+                  className={
+                    "px-1 py-2.5 text-center align-middle transition-colors " +
+                    (isToday ? "bg-primary/[0.03]" : "")
+                  }
+                >
+                  {scheduled ? (
+                    <span className="bg-primary/15 text-primary border-primary/25 inline-flex size-8 items-center justify-center rounded-lg border shadow-2xs transition-transform group-hover:scale-105">
+                      <Check
+                        aria-hidden="true"
+                        className="size-4 stroke-[2.5]"
+                      />
+                    </span>
+                  ) : (
+                    <span className="text-muted-foreground/35 group-hover:text-muted-foreground/60 inline-flex size-8 items-center justify-center rounded-lg transition-colors">
+                      <Minus
+                        aria-hidden="true"
+                        className="size-3.5 stroke-[2]"
+                      />
+                    </span>
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

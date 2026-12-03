@@ -201,8 +201,14 @@ export function appointmentPaymentLabel(
   }
 }
 
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
+
 export function appointmentMoney(amount: number, currency = "INR") {
-  return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(
-    amount / 100
-  );
+  let formatter = currencyFormatters.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("en-IN", { style: "currency", currency });
+    if (currencyFormatters.size === 32) currencyFormatters.clear();
+    currencyFormatters.set(currency, formatter);
+  }
+  return formatter.format(amount / 100);
 }

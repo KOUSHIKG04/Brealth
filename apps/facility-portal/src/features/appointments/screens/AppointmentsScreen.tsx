@@ -115,47 +115,14 @@ export default function AppointmentsScreen({
       </header>
 
       {showScanner ? (
-        <section
-          aria-label="Patient check-in"
-          className="border-border bg-card rounded-lg border p-4"
-        >
-          <h2 className="text-foreground text-base font-semibold">
-            Patient check-in
-          </h2>
-          <p className="text-muted-foreground mt-1 text-sm">
-            Scan the QR shown in the Patient App for an app-booked clinic visit.
-          </p>
-          <video
-            ref={videoRef}
-            muted
-            playsInline
-            className="bg-foreground mt-3 max-h-64 w-full max-w-sm rounded-lg"
-          />
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void startCamera()}
-              disabled={pending}
-            >
-              Start camera
-            </Button>
-            <input
-              aria-label="Check-in QR value"
-              value={checkinToken}
-              onChange={(event) => setCheckinToken(event.target.value)}
-              placeholder="Paste QR value if camera is unavailable"
-              className="border-input min-w-0 flex-1 basis-64 rounded-lg border px-3 py-2 text-sm"
-            />
-            <Button
-              type="button"
-              onClick={() => submitCheckin(checkinToken)}
-              disabled={pending || !checkinToken.trim()}
-            >
-              Check in
-            </Button>
-          </div>
-        </section>
+        <AppointmentCheckInScanner
+          videoRef={videoRef}
+          startCamera={startCamera}
+          pending={pending}
+          checkinToken={checkinToken}
+          setCheckinToken={setCheckinToken}
+          submitCheckin={submitCheckin}
+        />
       ) : null}
 
       {/* Summary Stat Cards Row */}
@@ -256,74 +223,15 @@ export default function AppointmentsScreen({
           </div>
         }
       />
-      <Dialog
-        open={Boolean(reasonRequest)}
-        onOpenChange={(open) => {
-          if (!open) closeReason();
-        }}
-      >
-        <DialogContent
-          showCloseButton={!pending}
-          className="max-h-[85dvh] overflow-y-auto sm:max-w-md"
-        >
-          <DialogTitle>
-            {reasonRequest?.action === "hold"
-              ? "Reason for holding this patient"
-              : "Reason for rejecting this appointment"}
-          </DialogTitle>
-          <DialogDescription>
-            {reasonRequest?.item.patient_name} · Appointment{" "}
-            {reasonRequest?.item.public_code.slice(-8)}
-          </DialogDescription>
-          <form
-            className="space-y-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              submitReason();
-            }}
-          >
-            <label className="block space-y-2 text-sm">
-              <span>Reason</span>
-              <textarea
-                autoFocus
-                required
-                disabled={pending}
-                maxLength={1000}
-                value={actionReason}
-                onChange={(event) => setActionReason(event.target.value)}
-                className="border-border bg-background focus-visible:outline-ring min-h-28 w-full rounded-lg border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
-              />
-            </label>
-            {actionError ? (
-              <p role="alert" className="text-destructive text-sm">
-                {actionError}
-              </p>
-            ) : null}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={closeReason}
-                className="min-h-11"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                disabled={pending || !actionReason.trim()}
-                className="min-h-11"
-              >
-                {pending
-                  ? "Updating…"
-                  : reasonRequest?.action === "hold"
-                    ? "Hold patient"
-                    : "Reject appointment"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <AppointmentReasonDialog
+        reasonRequest={reasonRequest}
+        closeReason={closeReason}
+        pending={pending}
+        submitReason={submitReason}
+        actionReason={actionReason}
+        setActionReason={setActionReason}
+        actionError={actionError}
+      />
       {managed ? (
         <AppointmentRecoveryDialog
           key={managed.id}
@@ -332,5 +240,158 @@ export default function AppointmentsScreen({
         />
       ) : null}
     </div>
+  );
+}
+
+function AppointmentReasonDialog({
+  reasonRequest,
+  closeReason,
+  pending,
+  submitReason,
+  actionReason,
+  setActionReason,
+  actionError,
+}: {
+  reasonRequest:
+    import("../types/appointments").AppointmentReasonRequest | null;
+  closeReason: () => void;
+  pending: boolean;
+  submitReason: () => void;
+  actionReason: string;
+  setActionReason: import("react").Dispatch<
+    import("react").SetStateAction<string>
+  >;
+  actionError: string;
+}) {
+  return (
+    <Dialog
+      open={Boolean(reasonRequest)}
+      onOpenChange={(open) => {
+        if (!open) closeReason();
+      }}
+    >
+      <DialogContent
+        showCloseButton={!pending}
+        className="max-h-[85dvh] overflow-y-auto sm:max-w-md"
+      >
+        <DialogTitle>
+          {reasonRequest?.action === "hold"
+            ? "Reason for holding this patient"
+            : "Reason for rejecting this appointment"}
+        </DialogTitle>
+        <DialogDescription>
+          {reasonRequest?.item.patient_name} · Appointment{" "}
+          {reasonRequest?.item.public_code.slice(-8)}
+        </DialogDescription>
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitReason();
+          }}
+        >
+          <label className="block space-y-2 text-sm">
+            <span>Reason</span>
+            <textarea
+              required
+              disabled={pending}
+              maxLength={1000}
+              value={actionReason}
+              onChange={(event) => setActionReason(event.target.value)}
+              className="border-border bg-background focus-visible:outline-ring min-h-28 w-full rounded-lg border px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+            />
+          </label>
+          {actionError ? (
+            <p role="alert" className="text-destructive text-sm">
+              {actionError}
+            </p>
+          ) : null}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={closeReason}
+              className="min-h-11"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={pending || !actionReason.trim()}
+              className="min-h-11"
+            >
+              {pending
+                ? "Updating…"
+                : reasonRequest?.action === "hold"
+                  ? "Hold patient"
+                  : "Reject appointment"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AppointmentCheckInScanner({
+  videoRef,
+  startCamera,
+  pending,
+  checkinToken,
+  setCheckinToken,
+  submitCheckin,
+}: {
+  videoRef: import("react").RefObject<HTMLVideoElement | null>;
+  startCamera: () => Promise<void>;
+  pending: boolean;
+  checkinToken: string;
+  setCheckinToken: import("react").Dispatch<
+    import("react").SetStateAction<string>
+  >;
+  submitCheckin: (token: string) => void;
+}) {
+  return (
+    <section
+      aria-label="Patient check-in"
+      className="border-border bg-card rounded-lg border p-4"
+    >
+      <h2 className="text-foreground text-base font-semibold">
+        Patient check-in
+      </h2>
+      <p className="text-muted-foreground mt-1 text-sm">
+        Scan the QR shown in the Patient App for an app-booked clinic visit.
+      </p>
+      <video
+        ref={videoRef}
+        muted
+        playsInline
+        className="bg-foreground mt-3 max-h-64 w-full max-w-sm rounded-lg"
+      />
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => void startCamera()}
+          disabled={pending}
+        >
+          Start camera
+        </Button>
+        <input
+          aria-label="Check-in QR value"
+          value={checkinToken}
+          onChange={(event) => setCheckinToken(event.target.value)}
+          placeholder="Paste QR value if camera is unavailable"
+          className="border-input min-w-0 flex-1 basis-64 rounded-lg border px-3 py-2 text-sm"
+        />
+        <Button
+          type="button"
+          onClick={() => submitCheckin(checkinToken)}
+          disabled={pending || !checkinToken.trim()}
+        >
+          Check in
+        </Button>
+      </div>
+    </section>
   );
 }

@@ -28,16 +28,7 @@ export function PrescriptionScreen({
   onBackPress,
   onViewMedicines,
 }: PrescriptionScreenProps) {
-  const {
-    downloaded,
-    pdfAction,
-    clinicalRecords,
-    record,
-    primaryDiagnosis,
-    sharePrescription,
-    downloadPrescription,
-    formatDate,
-  } = usePrescription({
+  const prescription = usePrescription({
     appointment,
     appointmentId,
     onBackPress,
@@ -50,199 +41,238 @@ export function PrescriptionScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {clinicalRecords.isLoading ? (
-          <Skeleton theme="patient" height={180} radius={14} />
-        ) : clinicalRecords.isError ? (
-          <View style={styles.centerBox}>
-            <Button
-              label="Retry"
-              onPress={() => void clinicalRecords.refetch()}
-            />
-          </View>
-        ) : !record?.prescription_code ? (
-          <View style={styles.emptyCard}>
-            <FileText color={colors.patient.primary} size={42} />
-            <Text variant="cardHeading" style={styles.emptyTitle}>
-              No signed prescription yet
-            </Text>
-            <Text variant="cardHeading" style={styles.emptySubtitle}>
-              When your doctor completes your consultation and issues a
-              prescription, it will appear here.
-            </Text>
-          </View>
-        ) : (
-          <>
-            <DoctorCard
-              name={record.doctor_name}
-              qualification={record.doctor_qualification ?? ""}
-              specialty={record.doctor_specialty ?? "Specialty unavailable"}
-              experience=""
-              hideFee
-              hideExperience
-            />
-
-            <Card
-              variant="outlined"
-              borderRadius={radius.md}
-              gap={10}
-              orientation="horizontal"
-              padding={14}
-              style={styles.cardSurface}
-            >
-              <FileText color={colors.patient.primary} size={23} />
-              <View style={styles.flexCopy}>
-                <Text variant="cardHeading" style={styles.cardTitle}>
-                  Prescription #{record.prescription_code ?? "not issued"}
-                </Text>
-                <Text variant="body" style={styles.secondaryText}>
-                  {record.signed_at
-                    ? `Consultation completed ${formatDate(record.signed_at)}`
-                    : "Consultation in progress"}
-                </Text>
-              </View>
-              <Chip
-                label={record.prescription_code ? "Active" : "Pending"}
-                style={styles.activeChip}
-                labelStyle={styles.activeChipText}
-              />
-            </Card>
-
-            {record.vitals.length > 0 ? (
-              <View style={styles.vitalsContainer}>
-                <Text variant="body" style={styles.vitalsHeader}>
-                  Recorded Vitals
-                </Text>
-                <View style={styles.vitalsRow}>
-                  {record.vitals.map((v) => (
-                    <View key={v.code} style={styles.vitalCard}>
-                      <Text variant="bodyEmphasis" style={styles.vitalValue}>
-                        {v.value} {v.unit}
-                      </Text>
-                      <Text variant="label" style={styles.vitalLabel}>
-                        {v.code.replaceAll("_", " ")}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
-            ) : null}
-
-            <View style={styles.medicinesCard}>
-              <View style={styles.sectionHeader}>
-                <Text variant="sectionHeading" style={styles.sectionTitle}>
-                  Medicines
-                </Text>
-                <Chip label={primaryDiagnosis} style={styles.diagnosisChip} />
-              </View>
-              {record.medicines.length === 0 ? (
-                <Text variant="body" style={styles.secondaryText}>
-                  No medications prescribed.
-                </Text>
-              ) : (
-                record.medicines.map((medicine, index) => {
-                  const scheduleInfo = [
-                    medicine.schedule?.dose_quantity &&
-                    medicine.schedule?.dose_unit
-                      ? `${medicine.schedule.dose_quantity} ${medicine.schedule.dose_unit}`
-                      : null,
-                    medicine.schedule?.timings
-                      ?.map((t) => `${t.meal_relation} ${t.meal_anchor}`)
-                      .join(", "),
-                    medicine.instructions,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ");
-
-                  return (
-                    <View
-                      key={`${medicine.medicine_name}-${medicine.strength}-${medicine.form}`}
-                      style={styles.medicineRow}
-                    >
-                      <View style={styles.medicineNumber}>
-                        <Text
-                          variant="bodyEmphasis"
-                          style={styles.medicineNumberText}
-                        >
-                          {index + 1}
-                        </Text>
-                      </View>
-                      <View style={styles.flexCopy}>
-                        <Text variant="body" style={styles.medicineName}>
-                          {medicine.medicine_name} {medicine.strength}
-                        </Text>
-                        <Text
-                          variant="body"
-                          numberOfLines={2}
-                          style={styles.medicineDose}
-                        >
-                          {scheduleInfo || "As directed by physician"}
-                        </Text>
-                      </View>
-                    </View>
-                  );
-                })
-              )}
-              {record.medicines.length > 0 && onViewMedicines ? (
-                <Pressable
-                  accessibilityLabel="View medicine schedule"
-                  accessibilityRole="button"
-                  onPress={onViewMedicines}
-                  style={({ pressed }) => [
-                    styles.viewDetailsRow,
-                    pressed ? styles.pressed : undefined,
-                  ]}
-                >
-                  <Pill color={colors.patient.primaryDark} size={17} />
-                  <Text variant="body" style={styles.viewDetailsText}>
-                    View medicine schedule
-                  </Text>
-                </Pressable>
-              ) : null}
-            </View>
-
-            {record.assessment || record.followup ? (
-              <View style={styles.adviceBanner}>
-                <View style={styles.adviceIcon}>
-                  <Info color={colors.patient.primaryDark} size={18} />
-                </View>
-                <View style={styles.flexCopy}>
-                  <Text variant="cardHeading" style={styles.adviceTitle}>
-                    {record.assessment ?? "Follow-up recommended"}
-                  </Text>
-                  {record.followup ? (
-                    <Text variant="body" style={styles.secondaryText}>
-                      Follow-up: {formatDate(record.followup.recommended_date)}{" "}
-                      · {record.followup.reason}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-            ) : null}
-
-            <View style={styles.actionRow}>
-              <Button
-                label={downloaded ? "Saved as PDF" : "Download PDF"}
-                leftIcon={<Download color={colors.white} size={18} />}
-                onPress={() => void downloadPrescription()}
-                loading={pdfAction === "download"}
-                disabled={pdfAction !== null}
-                style={styles.downloadButton}
-              />
-              <Button
-                label="Share PDF"
-                leftIcon={
-                  <Share2 color={colors.patient.primaryDark} size={17} />
-                }
-                onPress={() => void sharePrescription()}
-                loading={pdfAction === "share"}
-                disabled={pdfAction !== null}
-                style={styles.shareButton}
-                variant="outline"
-              />
-            </View>
-          </>
-        )}
+        <PrescriptionContent
+          prescription={prescription}
+          onViewMedicines={onViewMedicines}
+        />
       </FadedScrollView>
+    </View>
+  );
+}
+
+type Prescription = ReturnType<typeof usePrescription>;
+
+type SignedRecord = NonNullable<Prescription["record"]>;
+
+function PrescriptionContent({
+  prescription,
+  onViewMedicines,
+}: {
+  prescription: Prescription;
+  onViewMedicines: PrescriptionScreenProps["onViewMedicines"];
+}) {
+  const {
+    downloaded,
+    pdfAction,
+    clinicalRecords,
+    record,
+    primaryDiagnosis,
+    sharePrescription,
+    downloadPrescription,
+    formatDate,
+  } = prescription;
+  if (clinicalRecords.isLoading)
+    return <Skeleton theme="patient" height={180} radius={14} />;
+  if (clinicalRecords.isError)
+    return (
+      <View style={styles.centerBox}>
+        <Button label="Retry" onPress={() => void clinicalRecords.refetch()} />
+      </View>
+    );
+  if (!record?.prescription_code)
+    return (
+      <View style={styles.emptyCard}>
+        <FileText color={colors.patient.primary} size={42} />
+        <Text variant="cardHeading" style={styles.emptyTitle}>
+          No signed prescription yet
+        </Text>
+        <Text variant="cardHeading" style={styles.emptySubtitle}>
+          When your doctor completes your consultation and issues a
+          prescription, it will appear here.
+        </Text>
+      </View>
+    );
+  return (
+    <>
+      <DoctorCard
+        name={record.doctor_name}
+        qualification={record.doctor_qualification ?? ""}
+        specialty={record.doctor_specialty ?? "Specialty unavailable"}
+        experience=""
+        hideFee
+        hideExperience
+      />
+
+      <Card
+        variant="outlined"
+        borderRadius={radius.md}
+        gap={10}
+        orientation="horizontal"
+        padding={14}
+        style={styles.cardSurface}
+      >
+        <FileText color={colors.patient.primary} size={23} />
+        <View style={styles.flexCopy}>
+          <Text variant="cardHeading" style={styles.cardTitle}>
+            Prescription #{record.prescription_code}
+          </Text>
+          <Text variant="body" style={styles.secondaryText}>
+            {record.signed_at
+              ? `Consultation completed ${formatDate(record.signed_at)}`
+              : "Consultation in progress"}
+          </Text>
+        </View>
+        <Chip
+          label="Active"
+          style={styles.activeChip}
+          labelStyle={styles.activeChipText}
+        />
+      </Card>
+
+      {record.vitals.length > 0 ? (
+        <View style={styles.vitalsContainer}>
+          <Text variant="body" style={styles.vitalsHeader}>
+            Recorded Vitals
+          </Text>
+          <View style={styles.vitalsRow}>
+            {record.vitals.map((v) => (
+              <View key={v.code} style={styles.vitalCard}>
+                <Text variant="bodyEmphasis" style={styles.vitalValue}>
+                  {v.value} {v.unit}
+                </Text>
+                <Text variant="label" style={styles.vitalLabel}>
+                  {v.code.replaceAll("_", " ")}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      <PrescriptionMedicines
+        medicines={record.medicines}
+        primaryDiagnosis={primaryDiagnosis}
+        onViewMedicines={onViewMedicines}
+      />
+      {record.assessment || record.followup ? (
+        <View style={styles.adviceBanner}>
+          <View style={styles.adviceIcon}>
+            <Info color={colors.patient.primaryDark} size={18} />
+          </View>
+          <View style={styles.flexCopy}>
+            <Text variant="cardHeading" style={styles.adviceTitle}>
+              {record.assessment ?? "Follow-up recommended"}
+            </Text>
+            {record.followup ? (
+              <Text variant="body" style={styles.secondaryText}>
+                Follow-up: {formatDate(record.followup.recommended_date)} ·{" "}
+                {record.followup.reason}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+
+      <View style={styles.actionRow}>
+        <Button
+          label={downloaded ? "Saved as PDF" : "Download PDF"}
+          leftIcon={<Download color={colors.white} size={18} />}
+          onPress={() => void downloadPrescription()}
+          loading={pdfAction === "download"}
+          disabled={pdfAction !== null}
+          style={styles.downloadButton}
+        />
+        <Button
+          label="Share PDF"
+          leftIcon={<Share2 color={colors.patient.primaryDark} size={17} />}
+          onPress={() => void sharePrescription()}
+          loading={pdfAction === "share"}
+          disabled={pdfAction !== null}
+          style={styles.shareButton}
+          variant="outline"
+        />
+      </View>
+    </>
+  );
+}
+
+function PrescriptionMedicines({
+  medicines,
+  primaryDiagnosis,
+  onViewMedicines,
+}: {
+  medicines: SignedRecord["medicines"];
+  primaryDiagnosis: Prescription["primaryDiagnosis"];
+  onViewMedicines: PrescriptionScreenProps["onViewMedicines"];
+}) {
+  return (
+    <View style={styles.medicinesCard}>
+      <View style={styles.sectionHeader}>
+        <Text variant="sectionHeading" style={styles.sectionTitle}>
+          Medicines
+        </Text>
+        <Chip label={primaryDiagnosis} style={styles.diagnosisChip} />
+      </View>
+      {medicines.length === 0 ? (
+        <Text variant="body" style={styles.secondaryText}>
+          No medications prescribed.
+        </Text>
+      ) : (
+        medicines.map((medicine, index) => {
+          const scheduleInfo = [
+            medicine.schedule?.dose_quantity && medicine.schedule?.dose_unit
+              ? `${medicine.schedule.dose_quantity} ${medicine.schedule.dose_unit}`
+              : null,
+            medicine.schedule?.timings
+              ?.map((t) => `${t.meal_relation} ${t.meal_anchor}`)
+              .join(", "),
+            medicine.instructions,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+
+          return (
+            <View
+              key={`${medicine.medicine_name}-${medicine.strength}-${medicine.form}`}
+              style={styles.medicineRow}
+            >
+              <View style={styles.medicineNumber}>
+                <Text variant="bodyEmphasis" style={styles.medicineNumberText}>
+                  {index + 1}
+                </Text>
+              </View>
+              <View style={styles.flexCopy}>
+                <Text variant="body" style={styles.medicineName}>
+                  {medicine.medicine_name} {medicine.strength}
+                </Text>
+                <Text
+                  variant="body"
+                  numberOfLines={2}
+                  style={styles.medicineDose}
+                >
+                  {scheduleInfo || "As directed by physician"}
+                </Text>
+              </View>
+            </View>
+          );
+        })
+      )}
+      {medicines.length > 0 && onViewMedicines ? (
+        <Pressable
+          accessibilityLabel="View medicine schedule"
+          accessibilityRole="button"
+          onPress={onViewMedicines}
+          style={({ pressed }) => [
+            styles.viewDetailsRow,
+            pressed ? styles.pressed : undefined,
+          ]}
+        >
+          <Pill color={colors.patient.primaryDark} size={17} />
+          <Text variant="body" style={styles.viewDetailsText}>
+            View medicine schedule
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

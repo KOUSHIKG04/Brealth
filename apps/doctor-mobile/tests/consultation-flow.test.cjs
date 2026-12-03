@@ -100,7 +100,16 @@ function flow({
             ),
         }),
       },
-      "@startup/contracts": schemas,
+      "@startup/contracts": {
+        ...schemas,
+        localDateKey: (date, timezone) =>
+          new Intl.DateTimeFormat("sv-SE", {
+            timeZone: timezone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          }).format(date),
+      },
       "@startup/data-access": {
         recordConsultationIntake: async (_client, value) => {
           schemas.consultationIntakeSchema.parse(value);
@@ -399,6 +408,8 @@ test("completed record displays saved assessment and medicines without editable 
     if (Array.isArray(node)) return node.forEach(walk);
     if (!node || typeof node !== "object") return;
     nodes.push(node);
+    if (node.type?.name === "ConsultationRecordContent")
+      walk(node.type(node.props));
     walk(node.props?.children);
   }
   walk(

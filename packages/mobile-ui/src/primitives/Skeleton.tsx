@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -23,7 +23,7 @@ export function Skeleton({
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = useMobileTheme(theme);
-  const opacity = useRef(new Animated.Value(0.55)).current;
+  const [opacity] = useState(() => new Animated.Value(0.55));
 
   useEffect(() => {
     let active = true;

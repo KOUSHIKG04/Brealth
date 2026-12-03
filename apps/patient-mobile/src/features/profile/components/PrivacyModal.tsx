@@ -76,8 +76,7 @@ const styles = StyleSheet.create({
     borderColor: "#E0E5EB",
     padding: 18,
     gap: 16,
-    elevation: 0,
-    shadowOpacity: 0,
+    boxShadow: "none",
   },
   modalHeader: {
     flexDirection: "row",

@@ -25,6 +25,19 @@ import {
   appointmentPeriodLabels,
   appointmentSourceLabels,
 } from "../utils/appointmentsConstants";
+import { createZonedDateFormatter } from "@startup/contracts";
+
+const appointmentDayFormatter = createZonedDateFormatter("en-IN", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const appointmentClockFormatter = createZonedDateFormatter("en-US", {
+  hour: "2-digit",
+  minute: "2-digit",
+});
 
 const appointmentColumns = createDisplayColumns(appointmentTableHeaders);
 
@@ -49,24 +62,163 @@ export function AppointmentsTable({
       item.id,
       {
         key: localDateKey(item.starts_at, item.timezone),
-        label: new Intl.DateTimeFormat("en-IN", {
-          weekday: "short",
-          day: "numeric",
-          month: "short",
-          year: "numeric",
-          timeZone: item.timezone,
-        }).format(new Date(item.starts_at)),
+        label: appointmentDayFormatter(item.timezone).format(
+          new Date(item.starts_at)
+        ),
       },
     ])
   );
-  const tableRows = pageRows.map((item) => {
+  const tableRows = buildAppointmentRows(
+    { pageRows, now, pending, onManage, onAct },
+    multiDay ? dayGroups : undefined
+  );
+  return (
+    <div className="border-border bg-card min-w-0 rounded-xl border p-4 sm:p-5">
+      <div className="border-border space-y-4 border-b pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-foreground text-lg font-semibold">Bookings</h2>
+            <p className="text-muted-foreground text-sm">
+              {appointmentPeriodLabels[filterPeriod]} · {displayedCount}{" "}
+              {displayedCount === 1 ? "appointment" : "appointments"}
+            </p>
+          </div>
+          <p className="text-muted-foreground pt-1 text-xs">
+            Slide column dividers to adjust their width.
+          </p>
+        </div>
+        <div
+          className="flex max-w-full gap-1 overflow-x-auto"
+          role="group"
+          aria-label="Appointment dates"
+        >
+          {appointmentPeriods.map((period) => (
+            <button
+              type="button"
+              key={period}
+              aria-pressed={filterPeriod === period}
+              onClick={() => onFilterPeriodChange(period)}
+              className={
+                "focus-visible:ring-ring min-h-10 shrink-0 rounded-lg px-3 text-sm focus-visible:ring-2 " +
+                (filterPeriod === period
+                  ? "bg-primary text-primary-foreground font-medium"
+                  : "text-muted-foreground hover:bg-muted")
+              }
+            >
+              {appointmentPeriodLabels[period]}
+            </button>
+          ))}
+        </div>
+        {filters}
+      </div>
+
+      {/* Appointments Table */}
+      <div
+        className="focus-visible:outline-ring mt-4 overflow-x-auto overscroll-x-contain rounded-lg focus-visible:outline-2"
+        role="region"
+        aria-label="Appointments table"
+        tabIndex={0}
+      >
+        <DataTable
+          columns={appointmentColumns}
+          data={tableRows}
+          enableColumnResizing
+          manualPagination
+          hidePagination
+          bare
+          cellClassName="p-0 align-top"
+          getRowId={(row) => row.id}
+          groupBy={multiDay ? (row) => dayGroups.get(row.id) : undefined}
+          emptyState={
+            <div className="mx-auto max-w-sm space-y-2 py-3">
+              <CalendarDays className="text-muted-foreground mx-auto mb-3 size-6" />
+              <p className="text-foreground text-sm font-medium">
+                No appointments to display
+              </p>
+              <p className="text-muted-foreground text-sm leading-6">
+                Try another date, search or status, or add an appointment using
+                the button above.
+              </p>
+            </div>
+          }
+        />
+      </div>
+
+      {/* Table Footer & Pagination (Figma 815:202) */}
+      <div className="border-border text-muted-foreground mt-6 flex flex-col justify-between gap-3 border-t pt-4 text-sm sm:flex-row sm:items-center">
+        <p>
+          Showing{" "}
+          <strong className="text-foreground font-semibold">
+            {pagination.range}
+          </strong>{" "}
+          of{" "}
+          <strong className="text-foreground font-semibold">
+            {pagination.total}
+          </strong>{" "}
+          results
+        </p>
+
+        <div className="flex items-center gap-1 self-center">
+          <button
+            disabled={pagination.currentPage === 1}
+            onClick={() => onPageChange(pagination.currentPage - 1)}
+            className="border-border text-muted-foreground hover:bg-muted cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <button className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-md text-xs font-bold">
+            {pagination.currentPage}
+          </button>
+          {pagination.nextPages.map((nextPage) => (
+            <button
+              key={nextPage}
+              onClick={() => onPageChange(nextPage)}
+              className="text-muted-foreground hover:bg-muted flex size-8 cursor-pointer items-center justify-center rounded-md text-xs font-medium"
+            >
+              {nextPage}
+            </button>
+          ))}
+          {pagination.lastPage > pagination.currentPage + 3 && (
+            <span className="text-muted-foreground px-1">...</span>
+          )}
+          {pagination.lastPage > pagination.currentPage + 2 && (
+            <button
+              onClick={() => onPageChange(pagination.lastPage)}
+              className="text-muted-foreground hover:bg-muted flex size-8 cursor-pointer items-center justify-center rounded-md text-xs font-medium"
+            >
+              {pagination.lastPage}
+            </button>
+          )}
+          <button
+            disabled={pagination.currentPage === pagination.lastPage}
+            onClick={() => onPageChange(pagination.currentPage + 1)}
+            className="border-border text-muted-foreground hover:bg-muted cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function buildAppointmentRows(
+  {
+    pageRows,
+    now,
+    pending,
+    onManage,
+    onAct,
+  }: Pick<
+    AppointmentsTableProps,
+    "pageRows" | "now" | "pending" | "onManage" | "onAct"
+  >,
+  dayGroups: ReadonlyMap<string, { label: string }> | undefined
+) {
+  return pageRows.map((item) => {
     const start = new Date(item.starts_at);
     const end = new Date(item.ends_at);
-    const appointmentTimeFormatter = new Intl.DateTimeFormat("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: item.timezone,
-    });
+    const appointmentTimeFormatter = appointmentClockFormatter(item.timezone);
     const isClinicDay =
       localDateKey(start, item.timezone) ===
       localDateKey(new Date(now), item.timezone);
@@ -139,7 +291,7 @@ export function AppointmentsTable({
           <span className="text-muted-foreground mt-1 block text-xs">
             to {appointmentTimeFormatter.format(end)}
           </span>
-          {multiDay ? (
+          {dayGroups ? (
             <span className="text-muted-foreground mt-1 block text-xs">
               {dayGroups.get(item.id)?.label}
             </span>
@@ -326,132 +478,4 @@ export function AppointmentsTable({
       ],
     };
   });
-  return (
-    <div className="border-border bg-card min-w-0 rounded-xl border p-4 sm:p-5">
-      <div className="border-border space-y-4 border-b pb-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="text-foreground text-lg font-semibold">Bookings</h2>
-            <p className="text-muted-foreground text-sm">
-              {appointmentPeriodLabels[filterPeriod]} · {displayedCount}{" "}
-              {displayedCount === 1 ? "appointment" : "appointments"}
-            </p>
-          </div>
-          <p className="text-muted-foreground pt-1 text-xs">
-            Slide column dividers to adjust their width.
-          </p>
-        </div>
-        <div
-          className="flex max-w-full gap-1 overflow-x-auto"
-          role="group"
-          aria-label="Appointment dates"
-        >
-          {appointmentPeriods.map((period) => (
-            <button
-              type="button"
-              key={period}
-              aria-pressed={filterPeriod === period}
-              onClick={() => onFilterPeriodChange(period)}
-              className={
-                "focus-visible:ring-ring min-h-10 shrink-0 rounded-lg px-3 text-sm focus-visible:ring-2 " +
-                (filterPeriod === period
-                  ? "bg-primary text-primary-foreground font-medium"
-                  : "text-muted-foreground hover:bg-muted")
-              }
-            >
-              {appointmentPeriodLabels[period]}
-            </button>
-          ))}
-        </div>
-        {filters}
-      </div>
-
-      {/* Appointments Table */}
-      <div
-        className="focus-visible:outline-ring mt-4 overflow-x-auto overscroll-x-contain rounded-lg focus-visible:outline-2"
-        role="region"
-        aria-label="Appointments table"
-        tabIndex={0}
-      >
-        <DataTable
-          columns={appointmentColumns}
-          data={tableRows}
-          enableColumnResizing
-          manualPagination
-          hidePagination
-          bare
-          cellClassName="p-0 align-top"
-          getRowId={(row) => row.id}
-          groupBy={multiDay ? (row) => dayGroups.get(row.id) : undefined}
-          emptyState={
-            <div className="mx-auto max-w-sm space-y-2 py-3">
-              <CalendarDays className="text-muted-foreground mx-auto mb-3 size-6" />
-              <p className="text-foreground text-sm font-medium">
-                No appointments to display
-              </p>
-              <p className="text-muted-foreground text-sm leading-6">
-                Try another date, search or status, or add an appointment using
-                the button above.
-              </p>
-            </div>
-          }
-        />
-      </div>
-
-      {/* Table Footer & Pagination (Figma 815:202) */}
-      <div className="border-border text-muted-foreground mt-6 flex flex-col justify-between gap-3 border-t pt-4 text-sm sm:flex-row sm:items-center">
-        <p>
-          Showing{" "}
-          <strong className="text-foreground font-semibold">
-            {pagination.range}
-          </strong>{" "}
-          of{" "}
-          <strong className="text-foreground font-semibold">
-            {pagination.total}
-          </strong>{" "}
-          results
-        </p>
-
-        <div className="flex items-center gap-1 self-center">
-          <button
-            disabled={pagination.currentPage === 1}
-            onClick={() => onPageChange(pagination.currentPage - 1)}
-            className="border-border text-muted-foreground hover:bg-muted cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <button className="bg-primary text-primary-foreground flex size-8 items-center justify-center rounded-md text-xs font-bold">
-            {pagination.currentPage}
-          </button>
-          {pagination.nextPages.map((nextPage) => (
-            <button
-              key={nextPage}
-              onClick={() => onPageChange(nextPage)}
-              className="text-muted-foreground hover:bg-muted flex size-8 cursor-pointer items-center justify-center rounded-md text-xs font-medium"
-            >
-              {nextPage}
-            </button>
-          ))}
-          {pagination.lastPage > pagination.currentPage + 3 && (
-            <span className="text-muted-foreground px-1">...</span>
-          )}
-          {pagination.lastPage > pagination.currentPage + 2 && (
-            <button
-              onClick={() => onPageChange(pagination.lastPage)}
-              className="text-muted-foreground hover:bg-muted flex size-8 cursor-pointer items-center justify-center rounded-md text-xs font-medium"
-            >
-              {pagination.lastPage}
-            </button>
-          )}
-          <button
-            disabled={pagination.currentPage === pagination.lastPage}
-            onClick={() => onPageChange(pagination.currentPage + 1)}
-            className="border-border text-muted-foreground hover:bg-muted cursor-pointer rounded-md border px-2.5 py-1.5 text-xs font-medium disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }

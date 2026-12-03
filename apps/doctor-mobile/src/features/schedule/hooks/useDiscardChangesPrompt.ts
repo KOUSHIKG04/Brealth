@@ -13,11 +13,15 @@ export function useDiscardChangesPrompt(hasChanges: boolean) {
   const leaving = useRef(false);
   useEffect(() => {
     if (!hasChanges) return;
-    return navigation.addListener("beforeRemove", (event) => {
+    const confirmRemoval: Parameters<
+      typeof navigation.addListener<"beforeRemove">
+    >[1] = (event) => {
       if (leaving.current) return;
       event.preventDefault();
       setPending(() => event.data.action);
-    });
+    };
+    navigation.addListener("beforeRemove", confirmRemoval);
+    return () => navigation.removeListener("beforeRemove", confirmRemoval);
   }, [navigation, hasChanges]);
   return {
     visible: pending !== null,

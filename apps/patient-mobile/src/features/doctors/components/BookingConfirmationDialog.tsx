@@ -29,6 +29,7 @@ export function BookingConfirmationDialog({
   const { height } = useWindowDimensions();
   const options = bookingOptions.data;
   const paying = options?.requires_payment;
+  const testPayment = paying && options?.mode === "test";
   return (
     <ModalSurface
       animationType="none"
@@ -63,15 +64,9 @@ export function BookingConfirmationDialog({
             })}
           </Text>
           <Text variant="bodyEmphasis">{confirmation.fee}</Text>
-          {paying && options?.mode === "test" ? (
-            <Text variant="label">Test payment</Text>
-          ) : null}
+          {testPayment ? <Text variant="label">Test payment</Text> : null}
           <Text variant="label" style={styles.message}>
-            {paying
-              ? `Your time is reserved for up to ${options?.hold_minutes ?? 10} minutes during checkout. Your appointment is confirmed after payment is verified.`
-              : options?.auto_accept
-                ? "Your appointment will be confirmed immediately."
-                : "Send a request to the doctor. After acceptance, complete any required payment in Appointment Details."}
+            {bookingConfirmationMessage(options)}
           </Text>
           {bookingOptions.isPending ? <Loader theme="patient" /> : null}
           {bookingOptions.isError ? (
@@ -82,74 +77,213 @@ export function BookingConfirmationDialog({
               onPress={() => void bookingOptions.refetch()}
             />
           ) : null}
-          {paying && options ? (
-            <>
-              <PaymentDisclosure title="Payment and refund terms">
-                <Text variant="body">{options.policy_text}</Text>
-              </PaymentDisclosure>
-              <Checkbox
-                theme="patient"
-                label="I agree to these payment and refund terms"
-                checked={acceptedPolicy === options.policy_version}
-                onCheckedChange={(checked) =>
-                  setAcceptedPolicy(checked ? options.policy_version : "")
-                }
-                disabled={book.isPending}
-              />
-            </>
-          ) : null}
+          <BookingPaymentTerms
+            options={options}
+            acceptedPolicy={acceptedPolicy}
+            setAcceptedPolicy={setAcceptedPolicy}
+            disabled={book.isPending}
+          />
           {book.isError ? (
             <Text variant="label" accessibilityRole="alert">
               Booking could not be completed. Review availability and try again.
             </Text>
           ) : null}
-          <View style={styles.confirmationActions}>
-            <Button
-              theme="patient"
-              variant="primary"
-              label={
-                paying
-                  ? "Pay & Book"
-                  : options?.auto_accept
-                    ? "Book appointment"
-                    : "Request appointment"
-              }
-              loading={book.isPending}
-              disabled={
-                book.isPending ||
-                !options ||
-                bookingOptions.isError ||
-                (Boolean(paying) &&
-                  acceptedPolicy !== options?.policy_version) ||
-                confirmation.practiceId !== practiceId ||
-                confirmation.mode !== serviceMode ||
-                !slots.some((slot) => slot.window_id === confirmation.windowId)
-              }
-              onPress={() =>
-                book.mutate({
-                  patientId: confirmation.patientId,
-                  windowId: confirmation.windowId,
-                  reason: confirmation.reason,
-                })
-              }
-              style={styles.confirmationButton}
-              labelStyle={styles.confirmationButtonLabel}
-            />
-            <Button
-              theme="patient"
-              variant="outline"
-              label="Cancel"
-              disabled={book.isPending}
-              onPress={() => {
-                setOpeningConfirmation(false);
-                setConfirmation(null);
-              }}
-              style={styles.confirmationButton}
-              labelStyle={styles.confirmationButtonLabel}
-            />
-          </View>
+          <BookingConfirmationActions
+            paying={paying}
+            options={options}
+            book={book}
+            bookingOptions={bookingOptions}
+            acceptedPolicy={acceptedPolicy}
+            confirmation={confirmation}
+            practiceId={practiceId}
+            serviceMode={serviceMode}
+            slots={slots}
+            setOpeningConfirmation={setOpeningConfirmation}
+            setConfirmation={setConfirmation}
+          />
         </ScrollView>
       ) : null}
     </ModalSurface>
+  );
+}
+
+function BookingConfirmationActions({
+  paying,
+  options,
+  book,
+  bookingOptions,
+  acceptedPolicy,
+  confirmation,
+  practiceId,
+  serviceMode,
+  slots,
+  setOpeningConfirmation,
+  setConfirmation,
+}: {
+  paying: boolean | undefined;
+  options:
+    | {
+        auto_accept: boolean;
+        requires_payment: boolean;
+        can_pay_reception: boolean;
+        policy_version: string;
+        policy_text: string;
+        hold_minutes: number;
+        mode: "test" | "live";
+      }
+    | undefined;
+  book: import("@tanstack/react-query").UseMutationResult<
+    {
+      appointment_id: string;
+      status:
+        | "pending"
+        | "rejected"
+        | "confirmed"
+        | "in_consultation"
+        | "completed"
+        | "cancelled"
+        | "no_show";
+      requires_payment: boolean;
+      reservation_expires_at: string | null;
+      starts_at?: string | undefined;
+    },
+    Error,
+    { patientId: string; windowId: string; reason: string },
+    unknown
+  >;
+  bookingOptions: import("@tanstack/react-query").UseQueryResult<
+    {
+      auto_accept: boolean;
+      requires_payment: boolean;
+      can_pay_reception: boolean;
+      policy_version: string;
+      policy_text: string;
+      hold_minutes: number;
+      mode: "test" | "live";
+    },
+    Error
+  >;
+  acceptedPolicy: string;
+  confirmation: NonNullable<Props["confirmation"]>;
+  practiceId: string;
+  serviceMode: string;
+  slots: {
+    window_id: string;
+    practice_service_id: string;
+    practice_id: string;
+    doctor_name: string;
+    facility_name: string;
+    address: string;
+    starts_at: string;
+    ends_at: string;
+    timezone: string;
+    fee_minor: string;
+    currency: string;
+    service_mode?: "online" | "clinic" | "home" | undefined;
+    daily_bookings_remaining?: number | null | undefined;
+  }[];
+  setOpeningConfirmation: import("react").Dispatch<
+    import("react").SetStateAction<boolean>
+  >;
+  setConfirmation: import("react").Dispatch<
+    import("react").SetStateAction<{
+      patientId: string;
+      windowId: string;
+      reason: string;
+      practiceId: string;
+      mode: string;
+      doctor: string;
+      facility: string;
+      address: string;
+      startsAt: string;
+      timezone: string;
+      fee: string;
+      locationId?: string;
+    } | null>
+  >;
+}) {
+  return (
+    <View style={styles.confirmationActions}>
+      <Button
+        theme="patient"
+        variant="primary"
+        label={
+          paying
+            ? "Pay & Book"
+            : options?.auto_accept
+              ? "Book appointment"
+              : "Request appointment"
+        }
+        loading={book.isPending}
+        disabled={
+          book.isPending ||
+          !options ||
+          bookingOptions.isError ||
+          (Boolean(paying) && acceptedPolicy !== options?.policy_version) ||
+          confirmation.practiceId !== practiceId ||
+          confirmation.mode !== serviceMode ||
+          !slots.some((slot) => slot.window_id === confirmation.windowId)
+        }
+        onPress={() =>
+          book.mutate({
+            patientId: confirmation.patientId,
+            windowId: confirmation.windowId,
+            reason: confirmation.reason,
+          })
+        }
+        style={styles.confirmationButton}
+        labelStyle={styles.confirmationButtonLabel}
+      />
+      <Button
+        theme="patient"
+        variant="outline"
+        label="Cancel"
+        disabled={book.isPending}
+        onPress={() => {
+          setOpeningConfirmation(false);
+          setConfirmation(null);
+        }}
+        style={styles.confirmationButton}
+        labelStyle={styles.confirmationButtonLabel}
+      />
+    </View>
+  );
+}
+
+function bookingConfirmationMessage(options: Props["bookingOptions"]["data"]) {
+  if (options?.requires_payment)
+    return `Your time is reserved for up to ${options.hold_minutes ?? 10} minutes during checkout. Your appointment is confirmed after payment is verified.`;
+  if (options?.auto_accept)
+    return "Your appointment will be confirmed immediately.";
+  return "Send a request to the doctor. After acceptance, complete any required payment in Appointment Details.";
+}
+
+function BookingPaymentTerms({
+  options,
+  acceptedPolicy,
+  setAcceptedPolicy,
+  disabled,
+}: {
+  options: Props["bookingOptions"]["data"];
+  acceptedPolicy: string;
+  setAcceptedPolicy: Props["setAcceptedPolicy"];
+  disabled: boolean;
+}) {
+  if (!options?.requires_payment) return null;
+  return (
+    <>
+      <PaymentDisclosure title="Payment and refund terms">
+        <Text variant="body">{options.policy_text}</Text>
+      </PaymentDisclosure>
+      <Checkbox
+        theme="patient"
+        label="I agree to these payment and refund terms"
+        checked={acceptedPolicy === options.policy_version}
+        onCheckedChange={(checked) =>
+          setAcceptedPolicy(checked ? options.policy_version : "")
+        }
+        disabled={disabled}
+      />
+    </>
   );
 }

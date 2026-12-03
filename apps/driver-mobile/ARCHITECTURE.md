@@ -28,8 +28,8 @@ implementing new Driver functionality.
   stage labels and next-action display mapping. The owner is `trips` (plural).
 - `features/locations`: saved driver locations, selection, drafts, and geocoding.
   Registration and saved-address pickers share `utils/mapPicker.ts`, local map
-  types, and `LocationPicker.styles.ts`. They retain their different draft stores
-  and confirmation routes; their map controllers and effects are not merged.
+  types, and `components/LocationPickerView.tsx`. Each route keeps its own map
+  controller, effects, draft store, and confirmation route.
 - `features/tracking`: location reporting and background location task integration.
 - `features/profile`, `features/earnings`: driver profile and earnings UI.
 - `features/notifications`: device push registration and notification interactions.

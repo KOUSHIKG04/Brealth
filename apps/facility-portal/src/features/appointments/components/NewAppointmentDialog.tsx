@@ -22,51 +22,20 @@ import { Label } from "@startup/web-ui/components/ui/label";
 import { Spinner } from "@startup/web-ui/components/ui/spinner";
 import { appointmentMoney } from "@startup/contracts";
 import { PaymentTermsDialog } from "./PaymentTermsDialog";
+import { createZonedDateFormatter } from "@startup/contracts";
+
+const clinicTimeFormatter = createZonedDateFormatter("en-IN", {
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 export function NewAppointmentDialog({
   onCreated,
   triggerLabel = "New Appointment",
 }: NewAppointmentDialogProps) {
-  const {
-    open,
-    setOpen,
-    loading,
-    loadingSlots,
-    pending,
-    practices,
-    slots,
-    practiceId,
-    nextSlot,
-    isToday,
-    patientName,
-    setPatientName,
-    patientPhone,
-    setPatientPhone,
-    clinicDay,
-    patientAge,
-    setPatientAge,
-    patientGender,
-    setPatientGender,
-    checkIn,
-    setCheckIn,
-    reason,
-    setReason,
-    showDialog,
-    choosePractice,
-    submit,
-    paymentMethod,
-    setPaymentMethod,
-    termsAccepted,
-    setTermsAccepted,
-    cashReceived,
-    setCashReceived,
-    paymentStage,
-    onDialogClosed,
-  } = useNewAppointment({ onCreated });
-  const paidVisit = Number(nextSlot?.feeMinor ?? 0) > 0;
-  const paymentUnavailable =
-    paidVisit &&
-    (!clinicDay?.payment.enabled || !clinicDay.payment.can_collect);
+  const controller = useNewAppointment({ onCreated });
+  const { open, setOpen, showDialog, paymentStage, onDialogClosed, pending } =
+    controller;
   return (
     <>
       <Button
@@ -103,150 +72,217 @@ export function NewAppointmentDialog({
             Enter the patient’s details and collect payment. The walk-in gets
             the next free clinic time today. An app account is not required.
           </DialogDescription>
-          <form onSubmit={submit} className="grid gap-4">
-            <WalkInDoctorSelector
-              practiceId={practiceId}
-              choosePractice={choosePractice}
-              loading={loading}
-              pending={pending}
-              practices={practices}
-            />{" "}
-            <ClinicScheduleCapacity
-              clinicDay={clinicDay}
-              slots={slots}
-              practiceId={practiceId}
-            />{" "}
-            <NextWalkInTime
-              practiceId={practiceId}
-              loadingSlots={loadingSlots}
-              nextSlot={nextSlot}
-              isToday={isToday}
-              clinicDay={clinicDay}
-            />{" "}
-            <div className="grid gap-2">
-              <Label htmlFor="walk-in-name">Patient name</Label>
-              <Input
-                id="walk-in-name"
-                value={patientName}
-                onChange={(event) => setPatientName(event.target.value)}
-                minLength={2}
-                maxLength={160}
-                required
-                autoComplete="name"
-                disabled={pending}
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor="walk-in-age">Age (optional)</Label>
-                <Input
-                  id="walk-in-age"
-                  type="number"
-                  min={0}
-                  max={120}
-                  step={1}
-                  value={patientAge}
-                  disabled={pending}
-                  onChange={(event) => setPatientAge(event.target.value)}
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="walk-in-gender">Gender (optional)</Label>
-                <select
-                  id="walk-in-gender"
-                  value={patientGender}
-                  disabled={pending}
-                  onChange={(event) => setPatientGender(event.target.value)}
-                  className="border-input h-10 rounded-md border bg-white px-3"
-                >
-                  <option value="">Not recorded</option>
-                  {patientGenderOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="walk-in-phone">Phone (optional)</Label>
-              <Input
-                id="walk-in-phone"
-                type="tel"
-                value={patientPhone}
-                onChange={(event) => setPatientPhone(event.target.value)}
-                pattern="[+0-9() .-]*"
-                maxLength={30}
-                autoComplete="tel"
-                disabled={pending}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="walk-in-reason">
-                Reason for visit (optional)
-              </Label>
-              <textarea
-                id="walk-in-reason"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                maxLength={1000}
-                rows={3}
-                disabled={pending}
-                className="w-full rounded-md border border-[#cbd5e1] bg-white p-3 text-sm"
-              />
-            </div>
-            {isToday ? (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={checkIn}
-                  disabled={pending}
-                  onChange={(event) => setCheckIn(event.target.checked)}
-                />
-                Patient is here: check in to the queue now
-              </label>
-            ) : null}
-            {paidVisit && clinicDay ? (
-              <ReceptionPaymentOptions
-                payment={clinicDay.payment}
-                fee={Number(nextSlot?.feeMinor ?? 0)}
-                pending={pending}
-                paymentMethod={paymentMethod}
-                setPaymentMethod={setPaymentMethod}
-                termsAccepted={termsAccepted}
-                setTermsAccepted={setTermsAccepted}
-                cashReceived={cashReceived}
-                setCashReceived={setCashReceived}
-              />
-            ) : null}
-            <Button
-              type="submit"
-              disabled={
-                pending ||
-                loadingSlots ||
-                !nextSlot ||
-                !clinicDay?.walkin_remaining ||
-                patientName.trim().length < 2 ||
-                paymentUnavailable ||
-                (paidVisit &&
-                  (!termsAccepted ||
-                    (paymentMethod === "cash" && !cashReceived)))
-              }
-              className="bg-[#07595d] text-white hover:bg-[#064e52]"
-            >
-              {pending
-                ? "Preparing booking…"
-                : !paidVisit
-                  ? "Book appointment"
-                  : paymentMethod === "cash"
-                    ? "Confirm cash & book"
-                    : "Pay & book appointment"}
-            </Button>
-          </form>
+          <WalkInAppointmentForm controller={controller} />
         </DialogContent>
       </Dialog>
     </>
   );
+}
+
+function WalkInAppointmentForm({
+  controller,
+}: {
+  controller: ReturnType<typeof useNewAppointment>;
+}) {
+  const {
+    loading,
+    loadingSlots,
+    pending,
+    practices,
+    slots,
+    practiceId,
+    nextSlot,
+    isToday,
+    patientName,
+    setPatientName,
+    patientPhone,
+    setPatientPhone,
+    clinicDay,
+    patientAge,
+    setPatientAge,
+    patientGender,
+    setPatientGender,
+    checkIn,
+    setCheckIn,
+    reason,
+    setReason,
+    choosePractice,
+    submit,
+    paymentMethod,
+    setPaymentMethod,
+    termsAccepted,
+    setTermsAccepted,
+    cashReceived,
+    setCashReceived,
+  } = controller;
+  const paidVisit = Number(nextSlot?.feeMinor ?? 0) > 0;
+  const paymentUnavailable =
+    paidVisit &&
+    (!clinicDay?.payment.enabled || !clinicDay.payment.can_collect);
+  const missingPaymentConfirmation =
+    paidVisit &&
+    (!termsAccepted || (paymentMethod === "cash" && !cashReceived));
+  const submitLabel = walkInSubmitLabel(pending, paidVisit, paymentMethod);
+  return (
+    <form onSubmit={submit} className="grid gap-4">
+      <WalkInDoctorSelector
+        practiceId={practiceId}
+        choosePractice={choosePractice}
+        loading={loading}
+        pending={pending}
+        practices={practices}
+      />{" "}
+      <ClinicScheduleCapacity
+        clinicDay={clinicDay}
+        slots={slots}
+        practiceId={practiceId}
+      />{" "}
+      <NextWalkInTime
+        practiceId={practiceId}
+        loadingSlots={loadingSlots}
+        nextSlot={nextSlot}
+        isToday={isToday}
+        clinicDay={clinicDay}
+      />{" "}
+      <div className="grid gap-2">
+        <Label htmlFor="walk-in-name">Patient name</Label>
+        <Input
+          id="walk-in-name"
+          value={patientName}
+          onChange={(event) => setPatientName(event.target.value)}
+          minLength={2}
+          maxLength={160}
+          required
+          autoComplete="name"
+          disabled={pending}
+        />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-2">
+          <Label htmlFor="walk-in-age">Age (optional)</Label>
+          <Input
+            id="walk-in-age"
+            type="number"
+            min={0}
+            max={120}
+            step={1}
+            value={patientAge}
+            disabled={pending}
+            onChange={(event) => setPatientAge(event.target.value)}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="walk-in-gender">Gender (optional)</Label>
+          <select
+            id="walk-in-gender"
+            value={patientGender}
+            disabled={pending}
+            onChange={(event) => setPatientGender(event.target.value)}
+            className="border-input h-10 rounded-md border bg-white px-3"
+          >
+            <option value="">Not recorded</option>
+            {patientGenderOptions.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="walk-in-phone">Phone (optional)</Label>
+        <Input
+          id="walk-in-phone"
+          type="tel"
+          value={patientPhone}
+          onChange={(event) => setPatientPhone(event.target.value)}
+          pattern="[+0-9() .-]*"
+          maxLength={30}
+          autoComplete="tel"
+          disabled={pending}
+        />
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="walk-in-reason">Reason for visit (optional)</Label>
+        <textarea
+          id="walk-in-reason"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+          maxLength={1000}
+          rows={3}
+          disabled={pending}
+          className="w-full rounded-md border border-[#cbd5e1] bg-white p-3 text-sm"
+        />
+      </div>
+      {isToday ? (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={checkIn}
+            disabled={pending}
+            onChange={(event) => setCheckIn(event.target.checked)}
+          />
+          Patient is here: check in to the queue now
+        </label>
+      ) : null}
+      {paidVisit && clinicDay ? (
+        <ReceptionPaymentOptions
+          payment={clinicDay.payment}
+          fee={Number(nextSlot?.feeMinor ?? 0)}
+          pending={pending}
+          paymentMethod={paymentMethod}
+          setPaymentMethod={setPaymentMethod}
+          termsAccepted={termsAccepted}
+          setTermsAccepted={setTermsAccepted}
+          cashReceived={cashReceived}
+          setCashReceived={setCashReceived}
+        />
+      ) : null}
+      <Button
+        type="submit"
+        disabled={
+          !walkInCanSubmit(
+            controller,
+            paymentUnavailable || missingPaymentConfirmation
+          )
+        }
+        className="bg-[#07595d] text-white hover:bg-[#064e52]"
+      >
+        {submitLabel}
+      </Button>
+    </form>
+  );
+}
+
+function walkInCanSubmit(
+  {
+    pending,
+    loadingSlots,
+    nextSlot,
+    clinicDay,
+    patientName,
+  }: ReturnType<typeof useNewAppointment>,
+  paymentBlocked: boolean
+) {
+  return (
+    !pending &&
+    !loadingSlots &&
+    Boolean(nextSlot) &&
+    Boolean(clinicDay?.walkin_remaining) &&
+    patientName.trim().length >= 2 &&
+    !paymentBlocked
+  );
+}
+
+function walkInSubmitLabel(
+  pending: boolean,
+  paidVisit: boolean,
+  paymentMethod: string
+) {
+  if (pending) return "Preparing booking…";
+  if (!paidVisit) return "Book appointment";
+  if (paymentMethod === "cash") return "Confirm cash & book";
+  return "Pay & book appointment";
 }
 
 function ReceptionPaymentOptions({
@@ -409,11 +445,7 @@ function ClinicScheduleCapacity({
               </summary>
               <ul className="mt-3 space-y-2 text-sm">
                 {clinicDay.doctor_timeline.map((block) => {
-                  const formatter = new Intl.DateTimeFormat("en-IN", {
-                    timeZone: clinicDay.timezone,
-                    hour: "numeric",
-                    minute: "2-digit",
-                  });
+                  const formatter = clinicTimeFormatter(clinicDay.timezone);
                   const from = new Date(block.starts_at),
                     until = new Date(block.ends_at);
                   return (
@@ -519,11 +551,9 @@ function NextWalkInTime({
     <p role="status" className="text-sm">
       <span className="text-muted-foreground">Next walk-in time </span>
       <span className="font-semibold">
-        {new Intl.DateTimeFormat("en-IN", {
-          timeZone: nextSlot.timezone,
-          hour: "numeric",
-          minute: "2-digit",
-        }).format(new Date(nextSlot.startsAt))}
+        {clinicTimeFormatter(nextSlot.timezone).format(
+          new Date(nextSlot.startsAt)
+        )}
       </span>
       <span className="text-muted-foreground">
         {" "}

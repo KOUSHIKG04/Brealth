@@ -44,7 +44,7 @@ export function NotificationCard({
   const styles = useMemo(() => createNotificationStyles(theme), [theme]);
   const palette = notificationPalette(theme);
   const KindIcon = kindIcons[item.type] ?? Bell;
-  const translateX = useRef(new Animated.Value(0)).current;
+  const [translateX] = useState(() => new Animated.Value(0));
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
   const settle = useCallback(

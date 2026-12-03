@@ -180,18 +180,14 @@ export default function VerificationStatusScreen() {
             ) : null}
           </ScrollView>
         )}
-        {!loading && canContinue ? (
-          <View style={styles.footer}>
-            <Button
-              theme="doctor"
-              label="Go to Dashboard"
-              loading={continuing}
-              disabled={uploading || refreshing}
-              style={styles.dashboardButton}
-              onPress={() => void continueToDashboard()}
-            />
-          </View>
-        ) : null}
+        <VerificationContinueAction
+          loading={loading}
+          canContinue={canContinue}
+          continuing={continuing}
+          uploading={uploading}
+          refreshing={refreshing}
+          continueToDashboard={continueToDashboard}
+        />
       </SafeAreaView>
     </View>
   );
@@ -251,3 +247,32 @@ const styles = StyleSheet.create({
   reasonTitle: { color: "#A23C2D" },
   reasonText: { color: colors.textPrimary },
 });
+
+function VerificationContinueAction({
+  loading,
+  canContinue,
+  continuing,
+  uploading,
+  refreshing,
+  continueToDashboard,
+}: {
+  loading: boolean;
+  canContinue: boolean;
+  continuing: boolean;
+  uploading: boolean;
+  refreshing: boolean;
+  continueToDashboard: () => Promise<void>;
+}) {
+  return !loading && canContinue ? (
+    <View style={styles.footer}>
+      <Button
+        theme="doctor"
+        label="Go to Dashboard"
+        loading={continuing}
+        disabled={uploading || refreshing}
+        style={styles.dashboardButton}
+        onPress={() => void continueToDashboard()}
+      />
+    </View>
+  ) : null;
+}

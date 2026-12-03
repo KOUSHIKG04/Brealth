@@ -41,6 +41,7 @@ export function PrescriptionStep({
   busy,
   addMedicine,
 }: PrescriptionStepProps) {
+  const selectedMealSet = new Set(selectedMeals);
   return (
     <>
       <Input
@@ -96,13 +97,9 @@ export function PrescriptionStep({
           <Button
             key={meal}
             label={meal}
-            variant={selectedMeals.includes(meal) ? "primary" : "outline"}
+            variant={selectedMealSet.has(meal) ? "primary" : "outline"}
             onPress={() =>
-              setSelectedMeals((current) =>
-                current.includes(meal)
-                  ? current.filter((item) => item !== meal)
-                  : [...current, meal]
-              )
+              setSelectedMeals((current) => toggleMeal(current, meal))
             }
           />
         ))}
@@ -162,4 +159,10 @@ export function PrescriptionStep({
       ) : null}
     </>
   );
+}
+
+function toggleMeal<T extends string>(selected: T[], item: T) {
+  return selected.includes(item)
+    ? selected.filter((value) => value !== item)
+    : [...selected, item];
 }

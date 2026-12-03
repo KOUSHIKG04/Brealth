@@ -162,7 +162,18 @@ function review({
       if (Array.isArray(node)) return node.forEach(walk);
       if (!node || typeof node !== "object") return;
       nodes.push(node);
-      walk(node.props?.children);
+      if (
+        [
+          "AppointmentVisitDetails",
+          "HomeVisitDetails",
+          "AppointmentRequestActions",
+          "AppointmentVisitLinks",
+          "AppointmentQueueActions",
+          "AppointmentRecordAction",
+        ].includes(node.type?.name)
+      )
+        walk(node.type(node.props));
+      else walk(node.props?.children);
     };
     walk(AppointmentDetailScreen());
     return nodes;

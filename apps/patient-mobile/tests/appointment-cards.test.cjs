@@ -35,6 +35,14 @@ function nodesOf(tree) {
     if (Array.isArray(node)) return node.forEach(visit);
     if (!node || typeof node !== "object") return;
     nodes.push(node);
+    if (
+      [
+        "BookingCardActions",
+        "BookingActionsMenu",
+        "AppointmentDetailsContent",
+      ].includes(node.type?.name)
+    )
+      visit(node.type(node.props));
     visit(node.props?.children);
     visit(node.props?.footer);
   }
@@ -229,10 +237,11 @@ function bookingsView(rows, { cancelPending = false } = {}) {
     "../../../packages/contracts/src/appointment-recovery.ts",
     { zod: { z }, "./validation": { uuidSchema: z.string().uuid() } }
   );
+  const now = Date.parse("2026-11-20T05:00:00Z");
   rows = rows.map((item) =>
     Object.assign(item, {
-      starts_at: item.starts_at ?? new Date(Date.now() + 600000).toISOString(),
-      ends_at: item.ends_at ?? new Date(Date.now() + 1500000).toISOString(),
+      starts_at: item.starts_at ?? new Date(now + 600000).toISOString(),
+      ends_at: item.ends_at ?? new Date(now + 1500000).toISOString(),
       timezone: item.timezone ?? "Asia/Kolkata",
     })
   );
@@ -260,6 +269,7 @@ function bookingsView(rows, { cancelPending = false } = {}) {
       },
       "react/jsx-runtime": { jsx, jsxs: jsx },
       react: {
+        useCallback: (callback) => callback,
         useState: (initial) => {
           const index = cursor++;
           if (!(index in states)) states[index] = initial;
@@ -315,6 +325,7 @@ function bookingsView(rows, { cancelPending = false } = {}) {
       "../hooks/useAppointments": {
         useAppointments: () => ({
           filter: "All",
+          now,
           setFilter() {},
           visible: rows,
           appointments: { isLoading: false, isError: false },

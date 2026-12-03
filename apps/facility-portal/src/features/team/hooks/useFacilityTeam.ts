@@ -34,7 +34,9 @@ export function useFacilityTeam({
   const [pending, startTransition] = useTransition();
   const roles = invitableRoles(myRole);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<InviteRole>(roles.at(-1) ?? "receptionist");
+  const [role, setRole] = useState<InviteRole>(
+    () => roles.at(-1) ?? "receptionist"
+  );
   const [doctorIds, setDoctorIds] = useState<string[]>([]);
   // The link is shown once, right after creating the invitation.
   const [link, setLink] = useState<{ url: string; email: string } | null>(null);

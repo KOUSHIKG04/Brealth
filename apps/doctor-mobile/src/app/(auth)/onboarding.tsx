@@ -10,8 +10,9 @@ import {
   useToast,
   useToastFeedback,
 } from "@startup/mobile-ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  FlatList,
   Linking,
   Keyboard,
   KeyboardAvoidingView,
@@ -24,11 +25,9 @@ import {
 } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { PersonalAddressField } from "../../features/profile/components/PersonalAddressField";
+import { usePersonalAddress } from "../../features/profile/hooks/usePersonalAddress";
 import { emptyPersonalAddress } from "../../features/profile/utils/personalAddressConstants";
-import {
-  doctorPersonalAddressInputSchema,
-  type DoctorPersonalAddressInput,
-} from "@startup/contracts";
+import { doctorPersonalAddressInputSchema } from "@startup/contracts";
 import { useClinicLocationDraft } from "../../features/locations/stores/clinicLocationDraft";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -111,6 +110,476 @@ function normalizeIndianPhone(value: string) {
 }
 
 export default function DoctorOnboarding() {
+  const controller = useDoctorOnboarding();
+  const {
+    clearChosenClinic,
+    selectedSpecialties,
+    setSelectedSpecialties,
+    selectedLanguages,
+    addressOpen,
+    setAddressOpen,
+    address,
+    setAddress,
+    locality,
+    setLocality,
+    practiceCity,
+    setPracticeCity,
+    practiceState,
+    setPracticeState,
+    pincode,
+    setPincode,
+    clinicLocation,
+    locationError,
+    languageOpen,
+    setLanguageOpen,
+    menuKind,
+    languageAnchor,
+    windowHeight,
+    busy,
+    setError,
+    submit,
+    field,
+    toggleLanguage,
+  } = controller;
+  return (
+    <OnboardingShell
+      onBack={() => router.back()}
+      scroll
+      keepArtFixed
+      bottomArt={false}
+    >
+      <View style={styles.body}>
+        <OnboardingIdentityFields controller={controller} />
+        <OnboardingCredentialsFields controller={controller} />
+        <OnboardingPracticeFields controller={controller} />
+        <OnboardingButton
+          loading={busy}
+          label={busy ? "Submitting…" : "Save Profile"}
+          disabled={busy}
+          onPress={() => void submit()}
+        />
+        <View style={styles.privacyRow}>
+          <LockKeyhole size={16} color={colors.textSecondary} />
+          <Text variant="bodySmall" style={styles.privacy}>
+            Your Information is secure and private
+          </Text>
+        </View>
+      </View>
+      <OnboardingClinicAddressModal
+        addressOpen={addressOpen}
+        setAddressOpen={setAddressOpen}
+        field={field}
+        address={address}
+        setAddress={setAddress}
+        locality={locality}
+        setLocality={setLocality}
+        practiceCity={practiceCity}
+        setPracticeCity={setPracticeCity}
+        practiceState={practiceState}
+        setPracticeState={setPracticeState}
+        pincode={pincode}
+        setPincode={setPincode}
+        clearChosenClinic={clearChosenClinic}
+        clinicLocation={clinicLocation}
+        locationError={locationError}
+        setError={setError}
+      />
+      <OnboardingOptionsMenu
+        languageOpen={languageOpen}
+        setLanguageOpen={setLanguageOpen}
+        languageAnchor={languageAnchor}
+        windowHeight={windowHeight}
+        menuKind={menuKind}
+        selectedLanguages={selectedLanguages}
+        selectedSpecialties={selectedSpecialties}
+        toggleLanguage={toggleLanguage}
+        setSelectedSpecialties={setSelectedSpecialties}
+      />
+    </OnboardingShell>
+  );
+}
+
+function OnboardingIdentityFields({
+  controller,
+}: {
+  controller: ReturnType<typeof useDoctorOnboarding>;
+}) {
+  const {
+    name,
+    setName,
+    dateOfBirth,
+    setDateOfBirth,
+    gender,
+    setGender,
+    photo,
+    email,
+    setEmail,
+    phone,
+    setPhone,
+    address,
+    clinicAddress,
+    personalAddress,
+    setPersonalAddress,
+    sameAsClinic,
+    setSameAsClinic,
+    pickPhoto,
+    field,
+    select,
+  } = controller;
+  return (
+    <>
+      <View style={styles.head}>
+        <ProfilePhotoButton
+          theme="doctor"
+          source={photo ? { uri: photo.uri } : undefined}
+          onPress={() => void pickPhoto()}
+          accessibilityLabel="Choose doctor profile photo"
+        />
+        <View style={{ flex: 1 }}>
+          <Text variant="screenTitle" style={styles.title}>
+            Your Profile
+          </Text>
+          <Text variant="bodySmall" style={styles.photoHint}>
+            Tap the plus button on your profile icon to add a photo.
+          </Text>
+        </View>
+      </View>
+      {field("Full Name", name, setName, "Enter your full name")}
+      {field("Email", email, setEmail, "your@email.com", "email-address")}
+      {field("Phone Number", phone, setPhone, "+91 98765 43210", "phone-pad")}
+      <PersonalAddressField
+        value={personalAddress}
+        onChange={setPersonalAddress}
+        clinicAddress={clinicAddress}
+        sameAsClinic={sameAsClinic}
+        setSameAsClinic={setSameAsClinic}
+      />
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          {field("Date of Birth", dateOfBirth, setDateOfBirth, "DD-MM-YYYY")}
+        </View>
+        <View style={{ flex: 1 }}>
+          {select("Gender", gender, genders, setGender)}
+        </View>
+      </View>
+    </>
+  );
+}
+
+function OnboardingCredentialsFields({
+  controller,
+}: {
+  controller: ReturnType<typeof useDoctorOnboarding>;
+}) {
+  const {
+    name,
+    selectedSpecialties,
+    otherSpecialty,
+    setOtherSpecialty,
+    authority,
+    setAuthority,
+    registration,
+    setRegistration,
+    started,
+    setStarted,
+    selectedLanguages,
+    otherLanguageCode,
+    setOtherLanguageCode,
+    about,
+    setAbout,
+    qualification,
+    setQualification,
+    license,
+    degree,
+    languageOpen,
+    languageTrigger,
+    specialtyTrigger,
+    menuKind,
+    pickDocument,
+    field,
+    select,
+    openLanguageMenu,
+    openSpecialtyMenu,
+  } = controller;
+  return (
+    <>
+      {field(
+        "Qualifications",
+        qualification,
+        setQualification,
+        "e.g. MBBS, MD"
+      )}
+      <View style={styles.field}>
+        <Text variant="label" style={styles.label}>
+          Upload Your Degree here
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void pickDocument("degree")}
+          style={styles.select}
+        >
+          <Text
+            variant="body"
+            style={[styles.selectText, !degree && styles.placeholder]}
+            numberOfLines={1}
+          >
+            {degree?.name ?? "Choose PDF or image (max 10 MB)"}
+          </Text>
+        </Pressable>
+      </View>
+      <View style={styles.field}>
+        <Text variant="label" style={styles.label}>
+          Specializations
+        </Text>
+        <Pressable
+          ref={specialtyTrigger}
+          accessibilityRole="button"
+          accessibilityLabel={`Specializations: ${selectedSpecialties.join(", ") || "none selected"}`}
+          accessibilityState={{
+            expanded: languageOpen && menuKind === "specialties",
+          }}
+          onPress={openSpecialtyMenu}
+          style={styles.select}
+        >
+          <Text
+            variant="body"
+            style={[
+              styles.selectText,
+              !selectedSpecialties.length && styles.placeholder,
+            ]}
+          >
+            {selectedSpecialties.join(", ") || "Select specializations"}
+          </Text>
+          <ChevronDown size={17} color={colors.patient.primaryDark} />
+        </Pressable>
+      </View>
+      {selectedSpecialties.includes("Other")
+        ? field(
+            "Other specialization",
+            otherSpecialty,
+            setOtherSpecialty,
+            "Enter your specialization"
+          )
+        : null}
+      {field(
+        "Registration authority",
+        authority,
+        setAuthority,
+        "e.g. State Medical Council"
+      )}
+      {field("License No.", registration, setRegistration, "Registration no.")}
+      <View style={styles.field}>
+        <Text variant="label" style={styles.label}>
+          Upload Your License here
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Upload your license document"
+          onPress={() => void pickDocument("license")}
+          style={styles.select}
+        >
+          <Text
+            variant="body"
+            style={[styles.selectText, !license && styles.placeholder]}
+            numberOfLines={1}
+          >
+            {license?.name ?? "Choose PDF or image (max 10 MB)"}
+          </Text>
+        </Pressable>
+      </View>
+      {field("Practice start date", started, setStarted, "DD-MM-YYYY")}
+      <Input
+        variant="unstyled"
+        label="About"
+        labelStyle={[styles.label, styles.inputLabel]}
+        containerStyle={styles.field}
+        accessibilityLabel="About"
+        placeholder="Describe your experience and approach to patient care"
+        placeholderTextColor="#9CA3AF"
+        value={about}
+        onChangeText={setAbout}
+        multiline
+        maxLength={2000}
+        textAlignVertical="top"
+        style={[styles.input, styles.aboutInput]}
+      />
+      <View style={styles.field}>
+        <Text variant="label" style={styles.label}>
+          Languages
+        </Text>
+        <Pressable
+          ref={languageTrigger}
+          accessibilityRole="button"
+          accessibilityLabel={`Languages: ${selectedLanguages.join(", ") || "none selected"}`}
+          accessibilityState={{
+            expanded: languageOpen && menuKind === "languages",
+          }}
+          onPress={openLanguageMenu}
+          style={styles.select}
+        >
+          <Text
+            variant="body"
+            style={[
+              styles.selectText,
+              !selectedLanguages.length && styles.placeholder,
+            ]}
+          >
+            {selectedLanguages.join(", ") || "Select languages"}
+          </Text>
+          <ChevronDown size={17} color={colors.patient.primaryDark} />
+        </Pressable>
+        {selectedLanguages.includes("Other") ? (
+          <Input
+            variant="unstyled"
+            accessibilityLabel="Other language code"
+            placeholder="Other language code (e.g. fr)"
+            placeholderTextColor="#9CA3AF"
+            autoCapitalize="none"
+            maxLength={20}
+            value={otherLanguageCode}
+            onChangeText={setOtherLanguageCode}
+            style={styles.input}
+          />
+        ) : null}
+      </View>
+    </>
+  );
+}
+
+function OnboardingPracticeFields({
+  controller,
+}: {
+  controller: ReturnType<typeof useDoctorOnboarding>;
+}) {
+  const {
+    name,
+    clinic,
+    setClinic,
+    setAddressOpen,
+    clinicLicense,
+    solo,
+    setSolo,
+    address,
+    locality,
+    practiceCity,
+    pincode,
+    facilities,
+    facilityId,
+    setFacilityId,
+    facilityLoadError,
+    busy,
+    pickDocument,
+    field,
+    select,
+  } = controller;
+  return (
+    <>
+      {solo ? (
+        field("Clinic Name", clinic, setClinic, "Your clinic name")
+      ) : (
+        <View style={styles.field}>
+          <Text variant="label" style={styles.label}>
+            Hospital/Clinic Name
+          </Text>
+          <Dropdown
+            accessibilityLabel="Select registered hospital or clinic"
+            placeholder="Select registered hospital or clinic"
+            options={facilities.map((item) => ({
+              label: `${item.name} · ${item.address}`,
+              value: item.id,
+            }))}
+            value={facilityId}
+            onValueChange={setFacilityId}
+            triggerLabel={
+              facilities.find((item) => item.id === facilityId)?.name
+            }
+            triggerStyle={styles.select}
+            valueStyle={[styles.selectText, !facilityId && styles.placeholder]}
+            chevronColor={colors.patient.primaryDark}
+            backdropColor="#00000066"
+            selectedOptionBackgroundColor="#F3F4F6"
+          />
+          {!facilities.length ? (
+            <Text variant="bodySmall" style={styles.locationHint}>
+              {facilityLoadError ||
+                "No company-verified hospital or clinic is registered yet."}
+            </Text>
+          ) : null}
+          <View style={styles.facilityInfoCard}>
+            <Text variant="label" style={styles.facilityHintTitle}>
+              Hospital or clinic not listed?
+            </Text>
+            <Text variant="bodySmall" style={styles.facilityHint}>
+              Ask its administrator to register it first. If you operate an
+              independent clinic, select the option below.
+            </Text>
+          </View>
+        </View>
+      )}
+      <Checkbox
+        theme="doctor"
+        label="I own and operate an independent clinic"
+        checked={solo}
+        onCheckedChange={setSolo}
+        disabled={busy}
+        style={styles.solo}
+        labelStyle={styles.soloText}
+      />
+      {solo ? (
+        <View style={styles.field}>
+          <Text variant="label" style={styles.label}>
+            Clinic operating licence
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Upload clinic operating licence"
+            onPress={() => void pickDocument("clinic operating licence")}
+            style={styles.select}
+          >
+            <Text
+              variant="body"
+              style={[styles.selectText, !clinicLicense && styles.placeholder]}
+              numberOfLines={1}
+            >
+              {clinicLicense?.name ?? "Choose PDF or image (max 10 MB)"}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+      {solo ? (
+        <View style={styles.field}>
+          <Text variant="label" style={styles.label}>
+            Clinic Address
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add or edit clinic address"
+            onPress={() => {
+              Keyboard.dismiss();
+              setAddressOpen(true);
+            }}
+            style={styles.select}
+          >
+            <Text
+              variant="body"
+              numberOfLines={1}
+              style={[styles.selectText, !address && styles.placeholder]}
+            >
+              {address
+                ? [address, locality, practiceCity, pincode]
+                    .filter(Boolean)
+                    .join(", ")
+                : "Add clinic address"}
+            </Text>
+            <ChevronDown size={17} color={colors.patient.primaryDark} />
+          </Pressable>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function useDoctorOnboarding() {
   const { showToast } = useToast();
   const { session } = useMobileSession();
   const chosenClinic = useClinicLocationDraft((state) => state.chosen);
@@ -137,8 +606,6 @@ export default function DoctorOnboarding() {
   const [clinic, setClinic] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [personalAddress, setPersonalAddress] =
-    useState<DoctorPersonalAddressInput>(emptyPersonalAddress);
   const [addressOpen, setAddressOpen] = useState(false);
   const [license, setLicense] =
     useState<DocumentPicker.DocumentPickerAsset | null>(null);
@@ -161,6 +628,22 @@ export default function DoctorOnboarding() {
     accuracy: number | null;
   } | null>(null);
 
+  const clinicAddress = solo
+    ? {
+        ...emptyPersonalAddress,
+        building: address.slice(0, 160),
+        street: address.slice(160, 360),
+        instructions: address.slice(360),
+        locality,
+        city: practiceCity,
+        state: practiceState,
+        pincode,
+        latitude: clinicLocation?.latitude ?? null,
+        longitude: clinicLocation?.longitude ?? null,
+      }
+    : undefined;
+  const { personalAddress, setPersonalAddress, sameAsClinic, setSameAsClinic } =
+    usePersonalAddress(clinicAddress);
   const [locationError, setLocationError] = useState("");
   const [languageOpen, setLanguageOpen] = useState(false);
   const languageTrigger = useRef<View>(null);
@@ -629,546 +1112,84 @@ export default function DoctorOnboarding() {
         : [...current, language]
     );
   }
-
-  return (
-    <OnboardingShell
-      onBack={() => router.back()}
-      scroll
-      keepArtFixed
-      bottomArt={false}
-    >
-      <View style={styles.body}>
-        <View style={styles.head}>
-          <ProfilePhotoButton
-            theme="doctor"
-            source={photo ? { uri: photo.uri } : undefined}
-            onPress={() => void pickPhoto()}
-            accessibilityLabel="Choose doctor profile photo"
-          />
-          <View style={{ flex: 1 }}>
-            <Text variant="screenTitle" style={styles.title}>
-              Your Profile
-            </Text>
-            <Text variant="bodySmall" style={styles.photoHint}>
-              Tap the plus button on your profile icon to add a photo.
-            </Text>
-          </View>
-        </View>
-        {field("Full Name", name, setName, "Enter your full name")}
-        {field("Email", email, setEmail, "your@email.com", "email-address")}
-        {field("Phone Number", phone, setPhone, "+91 98765 43210", "phone-pad")}
-        <PersonalAddressField
-          value={personalAddress}
-          onChange={setPersonalAddress}
-          clinicAddress={
-            solo
-              ? {
-                  ...emptyPersonalAddress,
-                  building: address.slice(0, 160),
-                  street: address.slice(160, 360),
-                  instructions: address.slice(360),
-                  locality,
-                  city: practiceCity,
-                  state: practiceState,
-                  pincode,
-                  latitude: clinicLocation?.latitude ?? null,
-                  longitude: clinicLocation?.longitude ?? null,
-                }
-              : undefined
-          }
-        />
-        <View style={styles.row}>
-          <View style={{ flex: 1 }}>
-            {field("Date of Birth", dateOfBirth, setDateOfBirth, "DD-MM-YYYY")}
-          </View>
-          <View style={{ flex: 1 }}>
-            {select("Gender", gender, genders, setGender)}
-          </View>
-        </View>
-        {field(
-          "Qualifications",
-          qualification,
-          setQualification,
-          "e.g. MBBS, MD"
-        )}
-        <View style={styles.field}>
-          <Text variant="label" style={styles.label}>
-            Upload Your Degree here
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void pickDocument("degree")}
-            style={styles.select}
-          >
-            <Text
-              variant="body"
-              style={[styles.selectText, !degree && styles.placeholder]}
-              numberOfLines={1}
-            >
-              {degree?.name ?? "Choose PDF or image (max 10 MB)"}
-            </Text>
-          </Pressable>
-        </View>
-        <View style={styles.field}>
-          <Text variant="label" style={styles.label}>
-            Specializations
-          </Text>
-          <Pressable
-            ref={specialtyTrigger}
-            accessibilityRole="button"
-            accessibilityLabel={`Specializations: ${selectedSpecialties.join(", ") || "none selected"}`}
-            accessibilityState={{
-              expanded: languageOpen && menuKind === "specialties",
-            }}
-            onPress={openSpecialtyMenu}
-            style={styles.select}
-          >
-            <Text
-              variant="body"
-              style={[
-                styles.selectText,
-                !selectedSpecialties.length && styles.placeholder,
-              ]}
-            >
-              {selectedSpecialties.join(", ") || "Select specializations"}
-            </Text>
-            <ChevronDown size={17} color={colors.patient.primaryDark} />
-          </Pressable>
-        </View>
-        {selectedSpecialties.includes("Other")
-          ? field(
-              "Other specialization",
-              otherSpecialty,
-              setOtherSpecialty,
-              "Enter your specialization"
-            )
-          : null}
-        {field(
-          "Registration authority",
-          authority,
-          setAuthority,
-          "e.g. State Medical Council"
-        )}
-        {field(
-          "License No.",
-          registration,
-          setRegistration,
-          "Registration no."
-        )}
-        <View style={styles.field}>
-          <Text variant="label" style={styles.label}>
-            Upload Your License here
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Upload your license document"
-            onPress={() => void pickDocument("license")}
-            style={styles.select}
-          >
-            <Text
-              variant="body"
-              style={[styles.selectText, !license && styles.placeholder]}
-              numberOfLines={1}
-            >
-              {license?.name ?? "Choose PDF or image (max 10 MB)"}
-            </Text>
-          </Pressable>
-        </View>
-        {field("Practice start date", started, setStarted, "DD-MM-YYYY")}
-        <Input
-          variant="unstyled"
-          label="About"
-          labelStyle={[styles.label, styles.inputLabel]}
-          containerStyle={styles.field}
-          accessibilityLabel="About"
-          placeholder="Describe your experience and approach to patient care"
-          placeholderTextColor="#9CA3AF"
-          value={about}
-          onChangeText={setAbout}
-          multiline
-          maxLength={2000}
-          textAlignVertical="top"
-          style={[styles.input, styles.aboutInput]}
-        />
-        <View style={styles.field}>
-          <Text variant="label" style={styles.label}>
-            Languages
-          </Text>
-          <Pressable
-            ref={languageTrigger}
-            accessibilityRole="button"
-            accessibilityLabel={`Languages: ${selectedLanguages.join(", ") || "none selected"}`}
-            accessibilityState={{
-              expanded: languageOpen && menuKind === "languages",
-            }}
-            onPress={openLanguageMenu}
-            style={styles.select}
-          >
-            <Text
-              variant="body"
-              style={[
-                styles.selectText,
-                !selectedLanguages.length && styles.placeholder,
-              ]}
-            >
-              {selectedLanguages.join(", ") || "Select languages"}
-            </Text>
-            <ChevronDown size={17} color={colors.patient.primaryDark} />
-          </Pressable>
-          {selectedLanguages.includes("Other") ? (
-            <Input
-              variant="unstyled"
-              accessibilityLabel="Other language code"
-              placeholder="Other language code (e.g. fr)"
-              placeholderTextColor="#9CA3AF"
-              autoCapitalize="none"
-              maxLength={20}
-              value={otherLanguageCode}
-              onChangeText={setOtherLanguageCode}
-              style={styles.input}
-            />
-          ) : null}
-        </View>
-        {solo ? (
-          field("Clinic Name", clinic, setClinic, "Your clinic name")
-        ) : (
-          <View style={styles.field}>
-            <Text variant="label" style={styles.label}>
-              Hospital/Clinic Name
-            </Text>
-            <Dropdown
-              accessibilityLabel="Select registered hospital or clinic"
-              placeholder="Select registered hospital or clinic"
-              options={facilities.map((item) => ({
-                label: `${item.name} · ${item.address}`,
-                value: item.id,
-              }))}
-              value={facilityId}
-              onValueChange={setFacilityId}
-              triggerLabel={
-                facilities.find((item) => item.id === facilityId)?.name
-              }
-              triggerStyle={styles.select}
-              valueStyle={[
-                styles.selectText,
-                !facilityId && styles.placeholder,
-              ]}
-              chevronColor={colors.patient.primaryDark}
-              backdropColor="#00000066"
-              selectedOptionBackgroundColor="#F3F4F6"
-            />
-            {!facilities.length ? (
-              <Text variant="bodySmall" style={styles.locationHint}>
-                {facilityLoadError ||
-                  "No company-verified hospital or clinic is registered yet."}
-              </Text>
-            ) : null}
-            <View style={styles.facilityInfoCard}>
-              <Text variant="label" style={styles.facilityHintTitle}>
-                Hospital or clinic not listed?
-              </Text>
-              <Text variant="bodySmall" style={styles.facilityHint}>
-                Ask its administrator to register it first. If you operate an
-                independent clinic, select the option below.
-              </Text>
-            </View>
-          </View>
-        )}
-        <Checkbox
-          theme="doctor"
-          label="I own and operate an independent clinic"
-          checked={solo}
-          onCheckedChange={setSolo}
-          disabled={busy}
-          style={styles.solo}
-          labelStyle={styles.soloText}
-        />
-        {solo ? (
-          <View style={styles.field}>
-            <Text variant="label" style={styles.label}>
-              Clinic operating licence
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Upload clinic operating licence"
-              onPress={() => void pickDocument("clinic operating licence")}
-              style={styles.select}
-            >
-              <Text
-                variant="body"
-                style={[
-                  styles.selectText,
-                  !clinicLicense && styles.placeholder,
-                ]}
-                numberOfLines={1}
-              >
-                {clinicLicense?.name ?? "Choose PDF or image (max 10 MB)"}
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
-        {solo ? (
-          <View style={styles.field}>
-            <Text variant="label" style={styles.label}>
-              Clinic Address
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add or edit clinic address"
-              onPress={() => {
-                Keyboard.dismiss();
-                setAddressOpen(true);
-              }}
-              style={styles.select}
-            >
-              <Text
-                variant="body"
-                numberOfLines={1}
-                style={[styles.selectText, !address && styles.placeholder]}
-              >
-                {address
-                  ? [address, locality, practiceCity, pincode]
-                      .filter(Boolean)
-                      .join(", ")
-                  : "Add clinic address"}
-              </Text>
-              <ChevronDown size={17} color={colors.patient.primaryDark} />
-            </Pressable>
-          </View>
-        ) : null}
-        <OnboardingButton
-          loading={busy}
-          label={busy ? "Submitting…" : "Save Profile"}
-          disabled={busy}
-          onPress={() => void submit()}
-        />
-        <View style={styles.privacyRow}>
-          <LockKeyhole size={16} color={colors.textSecondary} />
-          <Text variant="bodySmall" style={styles.privacy}>
-            Your Information is secure and private
-          </Text>
-        </View>
-      </View>
-      <ModalSurface
-        layout="custom"
-        visible={addressOpen}
-        transparent
-        animationType="slide"
-        statusBarTranslucent
-        navigationBarTranslucent
-        onClose={() => {
-          Keyboard.dismiss();
-          setAddressOpen(false);
-        }}
-      >
-        <View style={styles.addressOverlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityLabel="Dismiss clinic address drawer"
-            onPress={() => {
-              Keyboard.dismiss();
-              setAddressOpen(false);
-            }}
-          />
-          <KeyboardAvoidingView
-            behavior={Platform.OS === "ios" ? "padding" : "height"}
-            style={styles.addressContainer}
-          >
-            <View style={styles.addressSheet}>
-              <View style={styles.drawerHandle} />
-              <View style={styles.addressHeader}>
-                <Text variant="screenTitle" style={styles.title}>
-                  Clinic Address
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close clinic address drawer"
-                  hitSlop={8}
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setAddressOpen(false);
-                  }}
-                >
-                  <X size={22} color={colors.textSecondary} />
-                </Pressable>
-              </View>
-              <ScrollView
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-                contentContainerStyle={styles.addressFields}
-                showsVerticalScrollIndicator={false}
-              >
-                {field("Clinic address", address, setAddress, "Street address")}
-                {field(
-                  "Area / locality",
-                  locality,
-                  setLocality,
-                  "Area or locality"
-                )}
-                <View style={styles.row}>
-                  <View style={{ flex: 1 }}>
-                    {field("City", practiceCity, setPracticeCity, "City")}
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    {field("State", practiceState, setPracticeState, "State")}
-                  </View>
-                </View>
-                {field(
-                  "Pincode",
-                  pincode,
-                  setPincode,
-                  "6-digit pincode",
-                  "number-pad"
-                )}
-                <View style={styles.field}>
-                  <Button
-                    theme="doctor"
-                    variant="outline"
-                    label="Choose location on map"
-                    leftIcon={
-                      <MapPin size={18} color={colors.patient.primaryDark} />
-                    }
-                    style={styles.mapButton}
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      setAddressOpen(false);
-                      clearChosenClinic();
-                      router.push({
-                        pathname: "/clinic-location",
-                        params: clinicLocation
-                          ? {
-                              latitude: String(clinicLocation.latitude),
-                              longitude: String(clinicLocation.longitude),
-                            }
-                          : {},
-                      });
-                    }}
-                  />
-                  {locationError ? (
-                    <Text
-                      variant="bodySmall"
-                      accessibilityRole="alert"
-                      style={styles.error}
-                    >
-                      {locationError}{" "}
-                      <Text
-                        variant="inherit"
-                        onPress={() => void Linking.openSettings()}
-                      >
-                        Open settings
-                      </Text>
-                    </Text>
-                  ) : null}
-                </View>
-
-                <Button
-                  theme="doctor"
-                  label="Confirm Address"
-                  style={styles.confirmAddress}
-                  onPress={() => {
-                    if (
-                      address.trim().length < 5 ||
-                      locality.trim().length < 2 ||
-                      practiceCity.trim().length < 2 ||
-                      practiceState.trim().length < 2 ||
-                      !/^\d{6}$/.test(pincode.trim()) ||
-                      !clinicLocation
-                    ) {
-                      setError(
-                        "Complete the clinic address and choose its map location before confirming."
-                      );
-                      return;
-                    }
-                    Keyboard.dismiss();
-                    setAddressOpen(false);
-                  }}
-                />
-              </ScrollView>
-            </View>
-          </KeyboardAvoidingView>
-        </View>
-      </ModalSurface>
-      <ModalSurface
-        layout="custom"
-        transparent
-        statusBarTranslucent
-        visible={languageOpen}
-        onClose={() => setLanguageOpen(false)}
-        animationType="fade"
-      >
-        <View style={styles.menuOverlay}>
-          <Pressable
-            accessibilityLabel="Close selection options"
-            style={StyleSheet.absoluteFill}
-            onPress={() => setLanguageOpen(false)}
-          />
-          <View
-            style={[
-              styles.options,
-              styles.languageMenu,
-              languageAnchor && {
-                left: languageAnchor.x,
-                top:
-                  languageAnchor.y + languageAnchor.height + 320 > windowHeight
-                    ? Math.max(8, languageAnchor.y - 320)
-                    : languageAnchor.y + languageAnchor.height,
-                width: languageAnchor.width,
-              },
-            ]}
-          >
-            <ScrollView keyboardShouldPersistTaps="handled">
-              {(menuKind === "languages" ? languages : specialties).map(
-                (item) => {
-                  const checked = (
-                    menuKind === "languages"
-                      ? selectedLanguages
-                      : selectedSpecialties
-                  ).includes(item);
-                  return (
-                    <Pressable
-                      key={item}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked }}
-                      style={[
-                        styles.option,
-                        styles.languageOption,
-                        checked && styles.selectedOption,
-                      ]}
-                      onPress={() =>
-                        menuKind === "languages"
-                          ? toggleLanguage(item)
-                          : setSelectedSpecialties((current) =>
-                              current.includes(item)
-                                ? current.filter((value) => value !== item)
-                                : [...current, item]
-                            )
-                      }
-                    >
-                      <Text variant="body" style={styles.selectText}>
-                        {item}
-                      </Text>
-                      {checked ? (
-                        <Check size={17} color={colors.patient.primaryDark} />
-                      ) : null}
-                    </Pressable>
-                  );
-                }
-              )}
-            </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              style={styles.option}
-              onPress={() => setLanguageOpen(false)}
-            >
-              <Text variant="label" style={styles.doneText}>
-                Done
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </ModalSurface>
-    </OnboardingShell>
-  );
+  return {
+    clearChosenClinic,
+    name,
+    setName,
+    dateOfBirth,
+    setDateOfBirth,
+    gender,
+    setGender,
+    selectedSpecialties,
+    setSelectedSpecialties,
+    otherSpecialty,
+    setOtherSpecialty,
+    authority,
+    setAuthority,
+    registration,
+    setRegistration,
+    started,
+    setStarted,
+    selectedLanguages,
+    otherLanguageCode,
+    setOtherLanguageCode,
+    about,
+    setAbout,
+    qualification,
+    setQualification,
+    photo,
+    clinic,
+    setClinic,
+    email,
+    setEmail,
+    phone,
+    setPhone,
+    addressOpen,
+    setAddressOpen,
+    license,
+    degree,
+    clinicLicense,
+    solo,
+    setSolo,
+    address,
+    setAddress,
+    locality,
+    setLocality,
+    practiceCity,
+    setPracticeCity,
+    practiceState,
+    setPracticeState,
+    pincode,
+    setPincode,
+    facilities,
+    facilityId,
+    setFacilityId,
+    facilityLoadError,
+    clinicLocation,
+    clinicAddress,
+    personalAddress,
+    setPersonalAddress,
+    sameAsClinic,
+    setSameAsClinic,
+    locationError,
+    languageOpen,
+    setLanguageOpen,
+    languageTrigger,
+    specialtyTrigger,
+    menuKind,
+    languageAnchor,
+    windowHeight,
+    busy,
+    setError,
+    pickDocument,
+    pickPhoto,
+    submit,
+    field,
+    select,
+    openLanguageMenu,
+    openSpecialtyMenu,
+    toggleLanguage,
+  };
 }
 
 const styles = StyleSheet.create({
@@ -1367,3 +1388,338 @@ const styles = StyleSheet.create({
   },
   locationHint: { color: "#777" },
 });
+
+function toggleSpecialty<T extends string>(selected: T[], item: T) {
+  return selected.includes(item)
+    ? selected.filter((value) => value !== item)
+    : [...selected, item];
+}
+
+function OnboardingOptions({
+  options,
+  selection,
+  toggle,
+}: {
+  options: string[];
+  selection: string[];
+  toggle: (item: string) => void;
+}) {
+  const selected = useMemo(() => new Set(selection), [selection]);
+  const renderOption = useCallback(
+    ({ item }: { item: string }) => {
+      const checked = selected.has(item);
+      return (
+        <Pressable
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked }}
+          style={[
+            styles.option,
+            styles.languageOption,
+            checked && styles.selectedOption,
+          ]}
+          onPress={() => toggle(item)}
+        >
+          <Text variant="body" style={styles.selectText}>
+            {item}
+          </Text>
+          {checked ? (
+            <Check size={17} color={colors.patient.primaryDark} />
+          ) : null}
+        </Pressable>
+      );
+    },
+    [selected, toggle]
+  );
+  return (
+    <FlatList
+      data={options}
+      keyExtractor={(item) => item}
+      renderItem={renderOption}
+      keyboardShouldPersistTaps="handled"
+    />
+  );
+}
+
+function OnboardingClinicAddressModal({
+  addressOpen,
+  setAddressOpen,
+  field,
+  address,
+  setAddress,
+  locality,
+  setLocality,
+  practiceCity,
+  setPracticeCity,
+  practiceState,
+  setPracticeState,
+  pincode,
+  setPincode,
+  clearChosenClinic,
+  clinicLocation,
+  locationError,
+  setError,
+}: {
+  addressOpen: boolean;
+  setAddressOpen: import("react").Dispatch<
+    import("react").SetStateAction<boolean>
+  >;
+  field: (
+    label: string,
+    value: string,
+    setValue: (value: string) => void,
+    placeholder: string,
+    keyboardType?: "number-pad" | "phone-pad" | "email-address"
+  ) => import("react").JSX.Element;
+  address: string;
+  setAddress: import("react").Dispatch<import("react").SetStateAction<string>>;
+  locality: string;
+  setLocality: import("react").Dispatch<import("react").SetStateAction<string>>;
+  practiceCity: string;
+  setPracticeCity: import("react").Dispatch<
+    import("react").SetStateAction<string>
+  >;
+  practiceState: string;
+  setPracticeState: import("react").Dispatch<
+    import("react").SetStateAction<string>
+  >;
+  pincode: string;
+  setPincode: import("react").Dispatch<import("react").SetStateAction<string>>;
+  clearChosenClinic: () => void;
+  clinicLocation: {
+    latitude: number;
+    longitude: number;
+    accuracy: number | null;
+  } | null;
+  locationError: string;
+  setError: import("react").Dispatch<import("react").SetStateAction<string>>;
+}) {
+  return (
+    <ModalSurface
+      layout="custom"
+      visible={addressOpen}
+      transparent
+      animationType="slide"
+      statusBarTranslucent
+      navigationBarTranslucent
+      onClose={() => {
+        Keyboard.dismiss();
+        setAddressOpen(false);
+      }}
+    >
+      <View style={styles.addressOverlay}>
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          accessibilityLabel="Dismiss clinic address drawer"
+          onPress={() => {
+            Keyboard.dismiss();
+            setAddressOpen(false);
+          }}
+        />
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.addressContainer}
+        >
+          <View style={styles.addressSheet}>
+            <View style={styles.drawerHandle} />
+            <View style={styles.addressHeader}>
+              <Text variant="screenTitle" style={styles.title}>
+                Clinic Address
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close clinic address drawer"
+                hitSlop={8}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setAddressOpen(false);
+                }}
+              >
+                <X size={22} color={colors.textSecondary} />
+              </Pressable>
+            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              contentContainerStyle={styles.addressFields}
+              showsVerticalScrollIndicator={false}
+            >
+              {field("Clinic address", address, setAddress, "Street address")}
+              {field(
+                "Area / locality",
+                locality,
+                setLocality,
+                "Area or locality"
+              )}
+              <View style={styles.row}>
+                <View style={{ flex: 1 }}>
+                  {field("City", practiceCity, setPracticeCity, "City")}
+                </View>
+                <View style={{ flex: 1 }}>
+                  {field("State", practiceState, setPracticeState, "State")}
+                </View>
+              </View>
+              {field(
+                "Pincode",
+                pincode,
+                setPincode,
+                "6-digit pincode",
+                "number-pad"
+              )}
+              <View style={styles.field}>
+                <Button
+                  theme="doctor"
+                  variant="outline"
+                  label="Choose location on map"
+                  leftIcon={
+                    <MapPin size={18} color={colors.patient.primaryDark} />
+                  }
+                  style={styles.mapButton}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setAddressOpen(false);
+                    clearChosenClinic();
+                    router.push({
+                      pathname: "/clinic-location",
+                      params: clinicLocation
+                        ? {
+                            latitude: String(clinicLocation.latitude),
+                            longitude: String(clinicLocation.longitude),
+                          }
+                        : {},
+                    });
+                  }}
+                />
+                {locationError ? (
+                  <Text
+                    variant="bodySmall"
+                    accessibilityRole="alert"
+                    style={styles.error}
+                  >
+                    {locationError}{" "}
+                    <Text
+                      variant="inherit"
+                      onPress={() => void Linking.openSettings()}
+                    >
+                      Open settings
+                    </Text>
+                  </Text>
+                ) : null}
+              </View>
+
+              <Button
+                theme="doctor"
+                label="Confirm Address"
+                style={styles.confirmAddress}
+                onPress={() => {
+                  if (
+                    address.trim().length < 5 ||
+                    locality.trim().length < 2 ||
+                    practiceCity.trim().length < 2 ||
+                    practiceState.trim().length < 2 ||
+                    !/^\d{6}$/.test(pincode.trim()) ||
+                    !clinicLocation
+                  ) {
+                    setError(
+                      "Complete the clinic address and choose its map location before confirming."
+                    );
+                    return;
+                  }
+                  Keyboard.dismiss();
+                  setAddressOpen(false);
+                }}
+              />
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
+    </ModalSurface>
+  );
+}
+
+function OnboardingOptionsMenu({
+  languageOpen,
+  setLanguageOpen,
+  languageAnchor,
+  windowHeight,
+  menuKind,
+  selectedLanguages,
+  selectedSpecialties,
+  toggleLanguage,
+  setSelectedSpecialties,
+}: {
+  languageOpen: boolean;
+  setLanguageOpen: import("react").Dispatch<
+    import("react").SetStateAction<boolean>
+  >;
+  languageAnchor: {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  } | null;
+  windowHeight: number;
+  menuKind: "languages" | "specialties";
+  selectedLanguages: string[];
+  selectedSpecialties: string[];
+  toggleLanguage: (language: string) => void;
+  setSelectedSpecialties: import("react").Dispatch<
+    import("react").SetStateAction<string[]>
+  >;
+}) {
+  return (
+    <ModalSurface
+      layout="custom"
+      transparent
+      statusBarTranslucent
+      visible={languageOpen}
+      onClose={() => setLanguageOpen(false)}
+      animationType="fade"
+    >
+      <View style={styles.menuOverlay}>
+        <Pressable
+          accessibilityLabel="Close selection options"
+          style={StyleSheet.absoluteFill}
+          onPress={() => setLanguageOpen(false)}
+        />
+        <View
+          style={[
+            styles.options,
+            styles.languageMenu,
+            languageAnchor && {
+              left: languageAnchor.x,
+              top:
+                languageAnchor.y + languageAnchor.height + 320 > windowHeight
+                  ? Math.max(8, languageAnchor.y - 320)
+                  : languageAnchor.y + languageAnchor.height,
+              width: languageAnchor.width,
+            },
+          ]}
+        >
+          <OnboardingOptions
+            options={menuKind === "languages" ? languages : specialties}
+            selection={
+              menuKind === "languages" ? selectedLanguages : selectedSpecialties
+            }
+            toggle={
+              menuKind === "languages"
+                ? toggleLanguage
+                : (item) =>
+                    setSelectedSpecialties((current) =>
+                      toggleSpecialty(current, item)
+                    )
+            }
+          />
+          <Pressable
+            accessibilityRole="button"
+            style={styles.option}
+            onPress={() => setLanguageOpen(false)}
+          >
+            <Text variant="label" style={styles.doneText}>
+              Done
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </ModalSurface>
+  );
+}

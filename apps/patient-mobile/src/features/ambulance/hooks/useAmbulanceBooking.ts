@@ -176,18 +176,7 @@ export function useAmbulanceBooking({
     ? `clinzo-ambulance-current-${profile.patient_id}`
     : null;
 
-  const step: AmbulanceFlowStep = activeBooking
-    ? activeBooking.status === "searching"
-      ? "assigning"
-      : activeBooking.trip_status === "arrived_at_pickup"
-        ? "arrived"
-        : activeBooking.trip_status === "in_progress" ||
-            activeBooking.trip_status === "arrived_at_destination"
-          ? "hospital"
-          : "tracking"
-    : completedBooking
-      ? "complete"
-      : localStep;
+  const step = ambulanceFlowStep(activeBooking, completedBooking, localStep);
 
   useEffect(() => {
     setCurrentBookingId(null);
@@ -393,6 +382,8 @@ export function useAmbulanceBooking({
 
   const submitTripRating = async (rating: number) => {
     if (!supabase) throw new Error("Sign in to rate this trip.");
+    if (!completedBooking)
+      throw new Error("This trip is not available for rating.");
     await submitMyAmbulanceReview(supabase, completedBooking.id, rating);
     await queryClient.invalidateQueries({
       queryKey: ["my-ambulance-bookings"],
@@ -435,4 +426,24 @@ export function useAmbulanceBooking({
     onHeaderBack,
     submitTripRating,
   };
+}
+
+type AmbulanceBooking = Awaited<
+  ReturnType<typeof listMyAmbulanceBookings>
+>[number];
+
+function ambulanceFlowStep(
+  active: AmbulanceBooking | undefined,
+  completed: AmbulanceBooking | undefined,
+  localStep: "booking" | "pickup"
+): Exclude<AmbulanceFlowStep, "payment"> {
+  if (!active) return completed ? "complete" : localStep;
+  if (active.status === "searching") return "assigning";
+  if (active.trip_status === "arrived_at_pickup") return "arrived";
+  if (
+    active.trip_status === "in_progress" ||
+    active.trip_status === "arrived_at_destination"
+  )
+    return "hospital";
+  return "tracking";
 }

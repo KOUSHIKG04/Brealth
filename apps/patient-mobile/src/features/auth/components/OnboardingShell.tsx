@@ -161,64 +161,20 @@ export function OnboardingShell({
           </Pressable>
         </View>
       ) : null}
-      {scroll ? (
-        keepArtFixed && showArt ? (
-          <FadedScrollView
-            ref={scrollRef}
-            containerStyle={[
-              styles.scrollBetweenArt,
-              {
-                marginTop: keyboardVisible
-                  ? 16
-                  : Math.max(
-                      16,
-                      101 - (onBack ? Math.max(insets.top, 12) + 46 : 0)
-                    ),
-              },
-              (!bottomArt || keyboardVisible) && { marginBottom: 0 },
-            ]}
-            contentContainerStyle={[
-              styles.scroll,
-              { paddingBottom: keyboardInset },
-            ]}
-            edgeColor={colors.white}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            onFocus={revealFocusedInput}
-            onLayout={revealFocusedInput}
-            onContentSizeChange={revealFocusedInput}
-            onScroll={(event) => {
-              scrollOffset.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-          >
-            {content}
-          </FadedScrollView>
-        ) : (
-          <ScrollView
-            ref={scrollRef}
-            contentContainerStyle={[
-              styles.scroll,
-              { paddingBottom: keyboardInset },
-            ]}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            onFocus={revealFocusedInput}
-            onLayout={revealFocusedInput}
-            onContentSizeChange={revealFocusedInput}
-            onScroll={(event) => {
-              scrollOffset.current = event.nativeEvent.contentOffset.y;
-            }}
-            scrollEventThrottle={16}
-            showsVerticalScrollIndicator={false}
-          >
-            {content}
-          </ScrollView>
-        )
-      ) : (
-        content
-      )}
+      <OnboardingScrollContent
+        scroll={scroll}
+        keepArtFixed={keepArtFixed}
+        showArt={showArt}
+        scrollRef={scrollRef}
+        keyboardVisible={keyboardVisible}
+        onBack={onBack}
+        insets={insets}
+        bottomArt={bottomArt}
+        keyboardInset={keyboardInset}
+        revealFocusedInput={revealFocusedInput}
+        scrollOffset={scrollOffset}
+        content={content}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -274,35 +230,94 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginLeft: -7,
   },
-  button: {
-    minHeight: 54,
-    backgroundColor: colors.patient.primaryDark,
-    borderRadius: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    paddingHorizontal: 18,
-  },
-  outline: {
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: "#D2D2D2",
-  },
   dim: { opacity: 0.65 },
-  buttonText: {
-    color: colors.white,
-    fontFamily: fontFamilies.semibold,
-    fontSize: 17,
-    lineHeight: 22,
-  },
-  outlineText: { color: colors.patient.primaryDark },
 });
 
-// Styling overrides preserve the established onboarding design using the shared Button.
-export const onboardingButtonStyles = {
-  button: styles.button,
-  label: styles.buttonText,
-  outline: styles.outline,
-  outlineLabel: [styles.buttonText, styles.outlineText],
-};
+export { onboardingButtonStyles } from "./OnboardingButton.styles";
+
+function OnboardingScrollContent({
+  scroll,
+  keepArtFixed,
+  showArt,
+  scrollRef,
+  keyboardVisible,
+  onBack,
+  insets,
+  bottomArt,
+  keyboardInset,
+  revealFocusedInput,
+  scrollOffset,
+  content,
+}: {
+  scroll: boolean;
+  keepArtFixed: boolean;
+  showArt: boolean;
+  scrollRef: import("react").RefObject<ScrollView | null>;
+  keyboardVisible: boolean;
+  onBack: (() => void) | undefined;
+  insets: import("react-native-safe-area-context").EdgeInsets;
+  bottomArt: boolean;
+  keyboardInset: number;
+  revealFocusedInput: () => void;
+  scrollOffset: import("react").RefObject<number>;
+  content: import("react").JSX.Element;
+}) {
+  return scroll ? (
+    keepArtFixed && showArt ? (
+      <FadedScrollView
+        ref={scrollRef}
+        containerStyle={[
+          styles.scrollBetweenArt,
+          {
+            marginTop: keyboardVisible
+              ? 16
+              : Math.max(
+                  16,
+                  101 - (onBack ? Math.max(insets.top, 12) + 46 : 0)
+                ),
+          },
+          (!bottomArt || keyboardVisible) && { marginBottom: 0 },
+        ]}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: keyboardInset },
+        ]}
+        edgeColor={colors.white}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onFocus={revealFocusedInput}
+        onLayout={revealFocusedInput}
+        onContentSizeChange={revealFocusedInput}
+        onScroll={(event) => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+      >
+        {content}
+      </FadedScrollView>
+    ) : (
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[
+          styles.scroll,
+          { paddingBottom: keyboardInset },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onFocus={revealFocusedInput}
+        onLayout={revealFocusedInput}
+        onContentSizeChange={revealFocusedInput}
+        onScroll={(event) => {
+          scrollOffset.current = event.nativeEvent.contentOffset.y;
+        }}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+      >
+        {content}
+      </ScrollView>
+    )
+  ) : (
+    content
+  );
+}

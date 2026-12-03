@@ -164,10 +164,7 @@ export function Dropdown({
   );
 
   const displayValue =
-    triggerLabel ??
-    (prefix
-      ? `${prefix}${selectedOption?.label ?? placeholder}`
-      : (selectedOption?.label ?? placeholder));
+    triggerLabel ?? `${prefix ?? ""}${selectedOption?.label ?? placeholder}`;
 
   return (
     <View style={[styles.container, containerStyle]}>
@@ -214,18 +211,12 @@ export function Dropdown({
           {displayValue}
         </Text>
         {rightIcon ?? (
-          <ChevronDown
-            color={
-              chevronColor ??
-              (disabled
-                ? colors.disabledText
-                : isOpen
-                  ? themeColors.primary
-                  : colors.textSecondary)
-            }
+          <DropdownChevron
+            disabled={disabled}
+            isOpen={isOpen}
+            color={chevronColor}
             size={chevronSize}
-            strokeWidth={2.2}
-            style={isOpen ? styles.chevronOpen : undefined}
+            activeColor={themeColors.primary}
           />
         )}
       </Pressable>
@@ -236,52 +227,45 @@ export function Dropdown({
         </Text>
       ) : null}
 
-      <ModalSurface
-        layout="custom"
-        animationType="fade"
-        onClose={closeMenu}
-        statusBarTranslucent
-        transparent
-        visible={isOpen && Boolean(triggerPosition)}
-      >
-        <View style={styles.modal}>
-          <Pressable
-            accessibilityLabel="Close options"
-            onPress={closeMenu}
-            style={[
-              styles.backdrop,
-              backdropColor ? { backgroundColor: backdropColor } : undefined,
-            ]}
-          />
-
-          {triggerPosition ? (
-            <View
-              style={[
-                styles.menu,
-                { backgroundColor: themeColors.surface },
-                {
-                  top: menuTop,
-                  left: menuLeft,
-                  width: targetWidth,
-                  maxHeight: menuHeight,
-                },
-                menuStyle,
-              ]}
-            >
-              <FlatList
-                data={options as DropdownOption[]}
-                keyExtractor={(item) => item.value}
-                bounces={false}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={styles.menuContent}
-                renderItem={renderOption}
-              />
-            </View>
-          ) : null}
-        </View>
-      </ModalSurface>
+      <DropdownMenu
+        closeMenu={closeMenu}
+        isOpen={isOpen}
+        triggerPosition={triggerPosition}
+        backdropColor={backdropColor}
+        themeColors={themeColors}
+        menuTop={menuTop}
+        menuLeft={menuLeft}
+        targetWidth={targetWidth}
+        menuHeight={menuHeight}
+        menuStyle={menuStyle}
+        options={options}
+        renderOption={renderOption}
+      />
     </View>
+  );
+}
+
+function DropdownChevron({
+  disabled,
+  isOpen,
+  color,
+  size,
+  activeColor,
+}: {
+  disabled: boolean;
+  isOpen: boolean;
+  color: DropdownProps["chevronColor"];
+  size: number;
+  activeColor: string;
+}) {
+  const defaultColor = isOpen ? activeColor : colors.textSecondary;
+  return (
+    <ChevronDown
+      color={color ?? (disabled ? colors.disabledText : defaultColor)}
+      size={size}
+      strokeWidth={2.2}
+      style={isOpen ? styles.chevronOpen : undefined}
+    />
   );
 }
 
@@ -400,3 +384,83 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
 });
+
+function DropdownMenu({
+  closeMenu,
+  isOpen,
+  triggerPosition,
+  backdropColor,
+  themeColors,
+  menuTop,
+  menuLeft,
+  targetWidth,
+  menuHeight,
+  menuStyle,
+  options,
+  renderOption,
+}: {
+  closeMenu: () => void;
+  isOpen: boolean;
+  triggerPosition: TriggerPosition | undefined;
+  backdropColor: string | undefined;
+  themeColors: ReturnType<typeof useMobileTheme>;
+  menuTop: number;
+  menuLeft: number;
+  targetWidth: number;
+  menuHeight: number;
+  menuStyle: import("react-native").StyleProp<import("react-native").ViewStyle>;
+  options: readonly DropdownOption[];
+  renderOption: ({
+    item,
+  }: {
+    item: DropdownOption;
+  }) => import("react").JSX.Element;
+}) {
+  return (
+    <ModalSurface
+      layout="custom"
+      animationType="fade"
+      onClose={closeMenu}
+      statusBarTranslucent
+      transparent
+      visible={isOpen && Boolean(triggerPosition)}
+    >
+      <View style={styles.modal}>
+        <Pressable
+          accessibilityLabel="Close options"
+          onPress={closeMenu}
+          style={[
+            styles.backdrop,
+            backdropColor ? { backgroundColor: backdropColor } : undefined,
+          ]}
+        />
+
+        {triggerPosition ? (
+          <View
+            style={[
+              styles.menu,
+              { backgroundColor: themeColors.surface },
+              {
+                top: menuTop,
+                left: menuLeft,
+                width: targetWidth,
+                maxHeight: menuHeight,
+              },
+              menuStyle,
+            ]}
+          >
+            <FlatList
+              data={options as DropdownOption[]}
+              keyExtractor={(item) => item.value}
+              bounces={false}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.menuContent}
+              renderItem={renderOption}
+            />
+          </View>
+        ) : null}
+      </View>
+    </ModalSurface>
+  );
+}

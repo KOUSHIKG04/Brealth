@@ -72,84 +72,7 @@ export default function AppointmentDetailsRoute() {
             This appointment is not available.
           </Text>
         ) : null}
-        {item && card ? (
-          <>
-            <BookingCard
-              appointment={card}
-              statusLabel={appointmentRecoveryView(item, now).patientStatus}
-            />
-            <AppointmentRecoveryActions item={item} now={now} />
-            <AppointmentPayment key={item.id} item={item} />
-            <Card theme="patient" backgroundColor={colors.white} gap={12}>
-              <Text variant="sectionHeading" style={styles.sectionTitle}>
-                Appointment details
-              </Text>
-              <Detail label="Appointment ID" value={card.id.slice(-8)} />
-              <Detail
-                label="Visit type"
-                value={consultationTypeLabels[card.consultationType]}
-              />
-              <Detail
-                label="Date and time"
-                value={`${card.date}, ${card.time}`}
-              />
-              <Detail label="Facility" value={card.hospital} />
-              {card.location && card.location !== card.hospital ? (
-                <Detail label="Location" value={card.location} />
-              ) : null}
-              <Detail label="Consultation fee" value={card.fee} />
-              {item.visit_mode === "clinic" && item.ticket_number != null ? (
-                <Detail
-                  label="Reserved token"
-                  value={`#${item.ticket_number} · Calling order may change after check-in`}
-                />
-              ) : null}
-              {item.home_visit_details?.instructions ? (
-                <Detail
-                  label="Visit instructions"
-                  value={item.home_visit_details.instructions}
-                />
-              ) : null}
-              {card.experience ? (
-                <Detail label="Doctor experience" value={card.experience} />
-              ) : null}
-              {card.qualification ? (
-                <Detail label="Qualification" value={card.qualification} />
-              ) : null}
-              {item.reason ? (
-                <Detail label="Reason for visit" value={item.reason} />
-              ) : null}
-            </Card>
-            {item.status === "completed" ? (
-              <View style={styles.ratingRow}>
-                <Text variant="body" style={styles.thankYou}>
-                  Thank you
-                </Text>
-                <Button
-                  label="Rate doctor"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/rate-doctor/[id]",
-                      params: { id: item.id },
-                    })
-                  }
-                />
-              </View>
-            ) : null}
-            {canOpenClinicVisit(item, new Date(now)) ? (
-              <Button
-                label={
-                  item.queue_state === "awaiting_arrival"
-                    ? "Show check-in QR"
-                    : "View clinic queue"
-                }
-                onPress={() =>
-                  router.push(clinicVisitRoute(item) as unknown as Href)
-                }
-              />
-            ) : null}
-          </>
-        ) : null}
+        <AppointmentDetailsContent item={item} card={card} now={now} />
       </FadedScrollView>
     </View>
   );
@@ -205,3 +128,90 @@ const styles = StyleSheet.create({
     textAlign: "right",
   },
 });
+
+function AppointmentDetailsContent({
+  item,
+  card,
+  now,
+}: {
+  item: import("@startup/contracts").ClinicAppointment | undefined;
+  card:
+    | import("../../../features/appointments/types/appointment").Appointment
+    | null;
+  now: number;
+}) {
+  if (!item || !card) return null;
+  return (
+    <>
+      <BookingCard
+        appointment={card}
+        statusLabel={appointmentRecoveryView(item, now).patientStatus}
+      />
+      <AppointmentRecoveryActions item={item} now={now} />
+      <AppointmentPayment key={item.id} item={item} />
+      <Card theme="patient" backgroundColor={colors.white} gap={12}>
+        <Text variant="sectionHeading" style={styles.sectionTitle}>
+          Appointment details
+        </Text>
+        <Detail label="Appointment ID" value={card.id.slice(-8)} />
+        <Detail
+          label="Visit type"
+          value={consultationTypeLabels[card.consultationType]}
+        />
+        <Detail label="Date and time" value={`${card.date}, ${card.time}`} />
+        <Detail label="Facility" value={card.hospital} />
+        {card.location && card.location !== card.hospital ? (
+          <Detail label="Location" value={card.location} />
+        ) : null}
+        <Detail label="Consultation fee" value={card.fee} />
+        {item.visit_mode === "clinic" && item.ticket_number != null ? (
+          <Detail
+            label="Reserved token"
+            value={`#${item.ticket_number} · Calling order may change after check-in`}
+          />
+        ) : null}
+        {item.home_visit_details?.instructions ? (
+          <Detail
+            label="Visit instructions"
+            value={item.home_visit_details.instructions}
+          />
+        ) : null}
+        {card.experience ? (
+          <Detail label="Doctor experience" value={card.experience} />
+        ) : null}
+        {card.qualification ? (
+          <Detail label="Qualification" value={card.qualification} />
+        ) : null}
+        {item.reason ? (
+          <Detail label="Reason for visit" value={item.reason} />
+        ) : null}
+      </Card>
+      {item.status === "completed" ? (
+        <View style={styles.ratingRow}>
+          <Text variant="body" style={styles.thankYou}>
+            Thank you
+          </Text>
+          <Button
+            label="Rate doctor"
+            onPress={() =>
+              router.push({
+                pathname: "/rate-doctor/[id]",
+                params: { id: item.id },
+              })
+            }
+          />
+        </View>
+      ) : null}
+      {canOpenClinicVisit(item, new Date(now)) ? (
+        <Button
+          label={
+            item.queue_state === "awaiting_arrival"
+              ? "Show check-in QR"
+              : "View clinic queue"
+          }
+          onPress={() => router.push(clinicVisitRoute(item) as unknown as Href)}
+        />
+      ) : null}
+    </>
+  );
+}

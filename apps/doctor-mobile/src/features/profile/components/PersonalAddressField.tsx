@@ -28,11 +28,10 @@ export function PersonalAddressField({
   value,
   onChange,
   clinicAddress,
+  sameAsClinic,
+  setSameAsClinic,
 }: PersonalAddressFieldProps) {
   const {
-    sameAsClinic,
-    setSameAsClinic,
-    previousAddress,
     profile,
     open,
     setOpen,
@@ -42,7 +41,7 @@ export function PersonalAddressField({
     insets,
     set,
     summary,
-  } = usePersonalAddressField({ value, onChange, clinicAddress });
+  } = usePersonalAddressField({ value, onChange });
   return (
     <View style={styles.field}>
       <Text variant="label" style={styles.label}>
@@ -72,7 +71,6 @@ export function PersonalAddressField({
           onPress={() => {
             if (sameAsClinic) {
               setSameAsClinic(false);
-              onChange(previousAddress.current);
               return;
             }
             if (
@@ -86,9 +84,7 @@ export function PersonalAddressField({
               });
               return;
             }
-            previousAddress.current = value;
             setSameAsClinic(true);
-            onChange(clinicAddress);
           }}
           style={{
             flexDirection: "row",

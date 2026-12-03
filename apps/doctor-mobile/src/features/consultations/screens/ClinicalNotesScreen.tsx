@@ -20,14 +20,11 @@ import { visitRoute } from "../utils/consultationRoutes";
 import { createConsultation } from "../../../data/demo";
 
 export function ClinicalNotesScreen() {
+  const notes = useClinicalNotes();
   const {
     isLiveAppointment,
     appointmentsQuery,
     liveAppointment,
-    assessment,
-    setAssessment,
-    completeMessage,
-    completeMutation,
     patient,
     appointment,
     visits,
@@ -35,80 +32,9 @@ export function ClinicalNotesScreen() {
     complete,
     confirm,
     setConfirm,
-  } = useClinicalNotes();
-  if (isLiveAppointment && liveAppointment) {
-    if (liveAppointment.status === "completed" && liveAppointment.can_consult)
-      return (
-        <ConsultationRecord
-          appointmentId={liveAppointment.id}
-          patientName={liveAppointment.patient_name}
-          timezone={liveAppointment.timezone}
-        />
-      );
-    if (
-      liveAppointment.status === "in_consultation" &&
-      liveAppointment.can_consult
-    ) {
-      return (
-        <ConsultationForm
-          appointmentId={liveAppointment.id}
-          patientName={liveAppointment.patient_name}
-          timezone={liveAppointment.timezone}
-          completing={completeMutation.isPending}
-          assessmentStep={
-            <>
-              <Input
-                label="Assessment"
-                value={assessment}
-                onChangeText={setAssessment}
-                multiline
-                maxLength={10000}
-                disabled={completeMutation.isPending}
-              />
-              <Button
-                loading={completeMutation.isPending}
-                theme="doctor"
-                label="Sign and complete"
-                disabled={completeMutation.isPending || !assessment.trim()}
-                onPress={() => completeMutation.mutate()}
-              />
-              {completeMessage ? (
-                <Label
-                  variant="label"
-                  style={
-                    completeMessage.startsWith("Could") ? ui.error : ui.success
-                  }
-                >
-                  {completeMessage}
-                </Label>
-              ) : null}
-            </>
-          }
-        />
-      );
-    }
-    return (
-      <DoctorScreen title={liveAppointment.patient_name}>
-        {liveAppointment.status === "completed" ? (
-          <Panel style={{ marginTop: 16 }}>
-            <Label style={ui.success}>
-              This consultation has been completed and signed.
-            </Label>
-          </Panel>
-        ) : (
-          <Label>Start this consultation from the appointment page.</Label>
-        )}
-        {completeMessage ? (
-          <Label
-            variant="label"
-            style={completeMessage.startsWith("Could") ? ui.error : ui.success}
-          >
-            {completeMessage}
-          </Label>
-        ) : null}
-      </DoctorScreen>
-    );
-  }
+  } = notes;
+  if (isLiveAppointment && liveAppointment)
+    return <LiveClinicalNotes appointment={liveAppointment} notes={notes} />;
 
   if (isLiveAppointment) {
     return (
@@ -131,6 +57,40 @@ export function ClinicalNotesScreen() {
   if (!patient || !appointment) return <MissingPatient />;
   const visit = visits[appointment.id] ?? createConsultation(patient.id);
 
+  return (
+    <DemoClinicalNotes
+      patient={patient}
+      visit={visit}
+      update={update}
+      appointment={appointment}
+      setConfirm={setConfirm}
+      confirm={confirm}
+      complete={complete}
+    />
+  );
+}
+
+function DemoClinicalNotes({
+  patient,
+  visit,
+  update,
+  appointment,
+  setConfirm,
+  confirm,
+  complete,
+}: {
+  patient: import("../../../types/doctor").Patient;
+  visit: import("../../../types/doctor").Consultation;
+  update: (
+    id: string,
+    patientId: string,
+    changes: Partial<import("../../../types/doctor").Consultation>
+  ) => void;
+  appointment: import("../../../types/doctor").Appointment;
+  setConfirm: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+  confirm: boolean;
+  complete: (id: string, patientId: string) => void;
+}) {
   return (
     <DoctorScreen title={patient.name}>
       <Heading variant="label">Recorded Vitals</Heading>
@@ -222,5 +182,90 @@ export function ClinicalNotesScreen() {
         )}
       </View>
     </DoctorScreen>
+  );
+}
+
+type ClinicalNotes = ReturnType<typeof useClinicalNotes>;
+
+function LiveClinicalNotes({
+  appointment: liveAppointment,
+  notes,
+}: {
+  appointment: NonNullable<ClinicalNotes["liveAppointment"]>;
+  notes: ClinicalNotes;
+}) {
+  const { assessment, setAssessment, completeMessage, completeMutation } =
+    notes;
+  const completed = liveAppointment.status === "completed";
+  if (completed && liveAppointment.can_consult)
+    return (
+      <ConsultationRecord
+        appointmentId={liveAppointment.id}
+        patientName={liveAppointment.patient_name}
+        timezone={liveAppointment.timezone}
+      />
+    );
+  if (
+    liveAppointment.status === "in_consultation" &&
+    liveAppointment.can_consult
+  ) {
+    return (
+      <ConsultationForm
+        appointmentId={liveAppointment.id}
+        patientName={liveAppointment.patient_name}
+        timezone={liveAppointment.timezone}
+        completing={completeMutation.isPending}
+        assessmentStep={
+          <>
+            <Input
+              label="Assessment"
+              value={assessment}
+              onChangeText={setAssessment}
+              multiline
+              maxLength={10000}
+              disabled={completeMutation.isPending}
+            />
+            <Button
+              loading={completeMutation.isPending}
+              theme="doctor"
+              label="Sign and complete"
+              disabled={completeMutation.isPending || !assessment.trim()}
+              onPress={() => completeMutation.mutate()}
+            />
+            <ConsultationCompleteMessage message={completeMessage} />
+          </>
+        }
+      />
+    );
+  }
+  return (
+    <DoctorScreen title={liveAppointment.patient_name}>
+      {completed ? (
+        <Panel style={{ marginTop: 16 }}>
+          <Label style={ui.success}>
+            This consultation has been completed and signed.
+          </Label>
+        </Panel>
+      ) : (
+        <Label>Start this consultation from the appointment page.</Label>
+      )}
+      <ConsultationCompleteMessage message={completeMessage} />
+    </DoctorScreen>
+  );
+}
+
+function ConsultationCompleteMessage({
+  message,
+}: {
+  message: ClinicalNotes["completeMessage"];
+}) {
+  if (!message) return null;
+  return (
+    <Label
+      variant="label"
+      style={message.startsWith("Could") ? ui.error : ui.success}
+    >
+      {message}
+    </Label>
   );
 }

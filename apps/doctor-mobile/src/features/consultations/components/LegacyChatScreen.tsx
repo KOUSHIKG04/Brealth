@@ -50,6 +50,58 @@ export function LegacyChatScreen() {
     return <Loader theme="doctor" size="large" style={{ flex: 1 }} />;
   if (live.isLive && !live.appointment) return <MissingPatient />;
   if (!live.isLive && (!patient || !appointment)) return <MissingPatient />;
+  const thread = legacyChatThread({
+    live,
+    liveMessages,
+    profile,
+    messages,
+    appointment,
+  });
+
+  return (
+    <KeyboardAvoidingView
+      style={ui.screen}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+      <DoctorHeader
+        title={live.appointment?.patient_name ?? patient?.name ?? "Patient"}
+      />
+      <FlatList
+        ref={flatListRef}
+        data={thread}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={
+          <ChatHeader mode={live.appointment ? "online" : appointment?.mode} />
+        }
+        contentContainerStyle={styles.listContent}
+        onContentSizeChange={() =>
+          flatListRef.current?.scrollToEnd({ animated: false })
+        }
+      />
+      <LegacyChatComposer
+        insets={insets}
+        appointment={appointment}
+        setDraft={setDraft}
+        sendError={sendError}
+        draft={draft}
+        live={live}
+        send={send}
+      />
+    </KeyboardAvoidingView>
+  );
+}
+
+function legacyChatThread({
+  live,
+  liveMessages,
+  profile,
+  messages,
+  appointment,
+}: Pick<
+  ReturnType<typeof useLegacyConsultationChat>,
+  "live" | "liveMessages" | "profile" | "messages" | "appointment"
+>) {
   const demoThread: MessageItem[] = [
     ...(appointment?.mode === "home"
       ? homeThread
@@ -75,90 +127,89 @@ export function LegacyChatScreen() {
       }))
     : demoThread;
 
+  return thread;
+}
+
+function LegacyChatComposer({
+  insets,
+  appointment,
+  setDraft,
+  sendError,
+  draft,
+  live,
+  send,
+}: {
+  insets: import("react-native-safe-area-context").EdgeInsets;
+  appointment: import("../../../types/doctor").Appointment | undefined;
+  setDraft: import("react").Dispatch<import("react").SetStateAction<string>>;
+  sendError: string;
+  draft: string;
+  live: ReturnType<typeof useLegacyConsultationChat>["live"];
+  send: () => Promise<void>;
+}) {
   return (
-    <KeyboardAvoidingView
-      style={ui.screen}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <View
+      style={{
+        padding: 16,
+        paddingBottom: Math.max(16, insets.bottom),
+        gap: 12,
+      }}
     >
-      <DoctorHeader
-        title={live.appointment?.patient_name ?? patient?.name ?? "Patient"}
-      />
-      <FlatList
-        ref={flatListRef}
-        data={thread}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        ListHeaderComponent={
-          <ChatHeader mode={live.appointment ? "online" : appointment?.mode} />
-        }
-        contentContainerStyle={styles.listContent}
-        onContentSizeChange={() =>
-          flatListRef.current?.scrollToEnd({ animated: false })
-        }
-      />
-      <View
-        style={{
-          padding: 16,
-          paddingBottom: Math.max(16, insets.bottom),
-          gap: 12,
-        }}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8 }}
       >
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: 8 }}
-        >
-          {(appointment?.mode === "home"
-            ? ["On my way", "Arriving in 5 mins", "At pickup location"]
-            : ["Hello, how are you?", "Please share your symptoms", "Thank you"]
-          ).map((text) => (
-            <Choice
-              key={text}
-              label={text}
-              selected={false}
-              onPress={() => setDraft(text)}
-            />
-          ))}
-        </ScrollView>
-        {sendError ? (
-          <Label variant="label" style={ui.error}>
-            {sendError}
-          </Label>
-        ) : null}
-        <View style={ui.row}>
-          <Input
-            variant="unstyled"
-            accessibilityLabel="Message"
-            placeholder="Type a message..."
-            placeholderTextColor={palette.muted}
-            multiline
-            maxLength={2000}
-            value={draft}
-            onChangeText={setDraft}
-            style={{
-              flex: 1,
-              maxHeight: 120,
-              minHeight: 48,
-              borderRadius: 24,
-              borderWidth: 1,
-              borderColor: palette.border,
-              paddingHorizontal: 16,
-              paddingVertical: 12,
-              fontFamily: fontFamilies.regular,
-              color: palette.text,
-              fontSize: 14,
-            }}
+        {(appointment?.mode === "home"
+          ? ["On my way", "Arriving in 5 mins", "At pickup location"]
+          : ["Hello, how are you?", "Please share your symptoms", "Thank you"]
+        ).map((text) => (
+          <Choice
+            key={text}
+            label={text}
+            selected={false}
+            onPress={() => setDraft(text)}
           />
-          <IconButton
-            label={live.appointment ? "Send message" : "Send demo message"}
-            disabled={!draft.trim()}
-            onPress={() => void send()}
-            style={{ backgroundColor: "#36B37E", width: 48, height: 48 }}
-          >
-            <Send size={20} color="white" />
-          </IconButton>
-        </View>
+        ))}
+      </ScrollView>
+      {sendError ? (
+        <Label variant="label" style={ui.error}>
+          {sendError}
+        </Label>
+      ) : null}
+      <View style={ui.row}>
+        <Input
+          variant="unstyled"
+          accessibilityLabel="Message"
+          placeholder="Type a message..."
+          placeholderTextColor={palette.muted}
+          multiline
+          maxLength={2000}
+          value={draft}
+          onChangeText={setDraft}
+          style={{
+            flex: 1,
+            maxHeight: 120,
+            minHeight: 48,
+            borderRadius: 24,
+            borderWidth: 1,
+            borderColor: palette.border,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            fontFamily: fontFamilies.regular,
+            color: palette.text,
+            fontSize: 14,
+          }}
+        />
+        <IconButton
+          label={live.appointment ? "Send message" : "Send demo message"}
+          disabled={!draft.trim()}
+          onPress={() => void send()}
+          style={{ backgroundColor: "#36B37E", width: 48, height: 48 }}
+        >
+          <Send size={20} color="white" />
+        </IconButton>
       </View>
-    </KeyboardAvoidingView>
+    </View>
   );
 }

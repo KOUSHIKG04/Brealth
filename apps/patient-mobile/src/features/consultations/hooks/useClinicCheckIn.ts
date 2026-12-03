@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { uuidSchema } from "@startup/contracts";
 import {
   issueClinicCheckinToken,
@@ -16,7 +16,7 @@ export function useClinicCheckIn(appointmentId?: string) {
     token: string;
     expiresAt: number;
   } | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   const requested = useRef<string | null>(null);
   useEffect(() => {
     if (!qr) return;
@@ -58,16 +58,28 @@ export function useClinicCheckIn(appointmentId?: string) {
     item.queue_state === "awaiting_arrival" &&
     isClinicDay(item, new Date(now))
   );
-  const issueQr = useMutation({
-    mutationFn: async (id: string) => {
+  const [issueStatus, setIssueStatus] = useState<"idle" | "pending" | "error">(
+    "idle"
+  );
+  const requestInFlight = useRef<{ appointmentId: string } | null>(null);
+  const issue = useCallback(async (id: string) => {
+    if (!supabase || requestInFlight.current?.appointmentId === id) return;
+    const request = { appointmentId: id };
+    requestInFlight.current = request;
+    setIssueStatus("pending");
+    try {
+      // The short-lived token is kept in screen state until it expires.
       const expiresAt = Date.now() + 5 * 60 * 1000;
-      const token = await issueClinicCheckinToken(supabase!, id);
-      return { appointmentId: id, token, expiresAt };
-    },
-    retry: false,
-    onSuccess: (result) => setQr(result),
-  });
-  const issue = issueQr.mutate;
+      const token = await issueClinicCheckinToken(supabase, id);
+      if (requestInFlight.current !== request) return;
+      setQr({ appointmentId: id, token, expiresAt });
+      setIssueStatus("idle");
+    } catch {
+      if (requestInFlight.current === request) setIssueStatus("error");
+    } finally {
+      if (requestInFlight.current === request) requestInFlight.current = null;
+    }
+  }, []);
   useEffect(() => {
     if (
       !focused ||
@@ -77,7 +89,7 @@ export function useClinicCheckIn(appointmentId?: string) {
     )
       return;
     requested.current = appointmentId;
-    issue(appointmentId);
+    void issue(appointmentId);
   }, [focused, canShowQr, appointmentId, issue]);
 
   return {
@@ -92,10 +104,12 @@ export function useClinicCheckIn(appointmentId?: string) {
       qr.expiresAt > now
         ? qr.token
         : null,
-    issueQr,
+    issueQr: {
+      isPending: issueStatus === "pending",
+      isError: issueStatus === "error",
+    },
     refreshQr: () => {
-      if (focused && canShowQr && appointmentId && !issueQr.isPending)
-        issue(appointmentId);
+      if (focused && canShowQr && appointmentId) return issue(appointmentId);
     },
   };
 }

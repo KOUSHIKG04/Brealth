@@ -37,10 +37,11 @@ export function useFacilityUnavailableTime({
       return next.length === 0 || next.length === 3 ? ["all"] : next;
     });
   }
+  const scopeSet = new Set(selectedScopes);
   const scopeLabel = selectedScopes.includes("all")
     ? "all services"
     : scopes
-        .filter(([value]) => selectedScopes.includes(value))
+        .filter(([value]) => scopeSet.has(value))
         .map(([, label]) => label)
         .join(" and ");
   const [date, setDate] = useState("");

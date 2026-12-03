@@ -42,7 +42,13 @@ function nodesOf(tree) {
     if (Array.isArray(node)) return node.forEach(walk);
     if (!node || typeof node !== "object") return;
     result.push(node);
-    walk(node.props?.children);
+    if (
+      ["ClinicArrivalInstructions", "ClinicQueueDetails"].includes(
+        node.type?.name
+      )
+    )
+      walk(node.type(node.props));
+    else walk(node.props?.children);
   }
   walk(tree);
   return result;
@@ -256,14 +262,12 @@ test("queue panels use server ticket and people ahead without a made-up wait tim
 });
 
 test("the focused clinic page requests one secure QR, expires it, and stops polling when left", async () => {
-  let clock = Date.now(),
+  let clock = Date.parse("2026-11-20T05:00:00Z"),
     cursor = 0,
-    mutationOptions,
     focusCleanup;
   const slots = [],
     effects = [],
     requests = [],
-    pending = [],
     timeouts = new Map(),
     intervals = new Map();
   let timerId = 0;
@@ -322,13 +326,6 @@ test("the focused clinic page requests one secure QR, expires it, and stops poll
       }
     },
   };
-  const mutate = (id) =>
-    pending.push(
-      (async () => {
-        const result = await mutationOptions.mutationFn(id);
-        mutationOptions.onSuccess(result);
-      })()
-    );
   let queryOptions;
   const { useClinicCheckIn } = load(
     "../src/features/consultations/hooks/useClinicCheckIn.ts",
@@ -343,10 +340,6 @@ test("the focused clinic page requests one secure QR, expires it, and stops poll
         useQuery(options) {
           queryOptions = options;
           return query;
-        },
-        useMutation(options) {
-          mutationOptions = options;
-          return { mutate, isPending: false };
         },
       },
       "@startup/contracts": {
@@ -384,7 +377,7 @@ test("the focused clinic page requests one secure QR, expires it, and stops poll
   }
   render();
   render();
-  await Promise.all(pending);
+  await new Promise((resolve) => setImmediate(resolve));
   let view = render();
   assert.deepEqual(requests, [id]);
   assert.equal(view.qr, "secure-token");
@@ -398,8 +391,7 @@ test("the focused clinic page requests one secure QR, expires it, and stops poll
   expiry.fn();
   view = render();
   assert.equal(view.qr, null);
-  view.refreshQr();
-  await Promise.all(pending);
+  await view.refreshQr();
   view = render();
   assert.equal(requests.length, 2);
   assert.equal(view.qr, "secure-token");

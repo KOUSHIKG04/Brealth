@@ -37,6 +37,7 @@ export function AppointmentRecoveryActions({
   const request = item.recovery?.request;
   const doctorRequested = Boolean(item.recovery?.schedule_change?.pending);
   const onCard = placement === "card";
+  const replacementId = item.recovery?.rescheduled_to_id;
   return (
     <View style={{ gap: 12 }}>
       {view.message ? (
@@ -53,13 +54,7 @@ export function AppointmentRecoveryActions({
         <Button
           theme="patient"
           variant="outline"
-          label={
-            doctorRequested
-              ? "Choose another time"
-              : view.requiresApproval
-                ? "Request reschedule"
-                : "Reschedule"
-          }
+          label={rescheduleActionLabel(doctorRequested, view.requiresApproval)}
           style={buttonStyle}
           labelStyle={labelStyle}
           onPress={() => setIntent("reschedule")}
@@ -84,7 +79,7 @@ export function AppointmentRecoveryActions({
           onPress={() => router.push(bookAgainRoute(item))}
         />
       ) : null}
-      {item.recovery?.rescheduled_to_id ? (
+      {replacementId ? (
         <Button
           theme="patient"
           variant="outline"
@@ -94,7 +89,7 @@ export function AppointmentRecoveryActions({
           onPress={() =>
             router.push({
               pathname: "/appointment-details/[id]",
-              params: { id: item.recovery!.rescheduled_to_id! },
+              params: { id: replacementId },
             } as Href)
           }
         />
@@ -109,4 +104,12 @@ export function AppointmentRecoveryActions({
       ) : null}
     </View>
   );
+}
+
+function rescheduleActionLabel(
+  doctorRequested: boolean,
+  requiresApproval: boolean
+) {
+  if (doctorRequested) return "Choose another time";
+  return requiresApproval ? "Request reschedule" : "Reschedule";
 }

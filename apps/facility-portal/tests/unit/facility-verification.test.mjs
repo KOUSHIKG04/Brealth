@@ -8,7 +8,14 @@ const jsx = (type, props) => ({ type, props: props ?? {} });
 function nodes(node) {
   if (!node || typeof node !== "object") return [];
   if (Array.isArray(node)) return node.flatMap(nodes);
-  return [node, ...nodes(node.props?.children)];
+  return [
+    node,
+    ...nodes(
+      node.type?.name === "FacilityVerificationStatus"
+        ? node.type(node.props)
+        : node.props?.children
+    ),
+  ];
 }
 
 test("verified facilities can open verification without a dashboard redirect", async () => {

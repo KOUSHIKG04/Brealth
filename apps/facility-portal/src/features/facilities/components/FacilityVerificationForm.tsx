@@ -85,6 +85,7 @@ export function FacilityVerificationForm({
     />
   );
 
+  const selectedBedTypes = new Set(bedTypeCodes);
   return (
     <div className="space-y-5">
       {facilities.length > 0 ? (
@@ -207,7 +208,7 @@ export function FacilityVerificationForm({
                   >
                     <input
                       type="checkbox"
-                      checked={bedTypeCodes.includes(type.code)}
+                      checked={selectedBedTypes.has(type.code)}
                       onChange={(event) =>
                         setBedTypeCodes((current) =>
                           event.target.checked
@@ -268,75 +269,108 @@ export function FacilityVerificationForm({
           </Button>
         </section>
       ) : (
-        <form
-          onSubmit={submit}
-          className="bg-card space-y-5 rounded-xl border p-6"
-        >
-          <div className="space-y-2">
-            <Label htmlFor="registration">Registration number</Label>
-            <Input
-              id="registration"
-              value={registration}
-              onChange={(event) => setRegistration(event.target.value)}
-              minLength={4}
-              maxLength={120}
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="certificate">Registration certificate</Label>
-            <Input
-              id="certificate"
-              type="file"
-              accept="application/pdf,image/jpeg,image/png"
-              onChange={(event) => {
-                certificateRef.current = event.target.files?.[0] ?? null;
-              }}
-              required
-            />
-            <p className="text-muted-foreground text-xs">
-              PDF, JPG or PNG, up to 10 MB.
-            </p>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="licence">Operating licence</Label>
-            <Input
-              id="licence"
-              type="file"
-              accept="application/pdf,image/jpeg,image/png"
-              onChange={(event) => {
-                licenceRef.current = event.target.files?.[0] ?? null;
-              }}
-              required
-            />
-          </div>
-          <Button disabled={busy}>
-            {busy ? "Uploading…" : "Submit for verification"}
-          </Button>
-        </form>
+        <FacilityVerificationSubmission
+          submit={submit}
+          registration={registration}
+          setRegistration={setRegistration}
+          certificateRef={certificateRef}
+          licenceRef={licenceRef}
+          busy={busy}
+        />
       )}
-      {status && (
-        <section className="bg-card rounded-xl border p-6">
-          <h2 className="font-semibold">
-            Review status: {status.status.replaceAll("_", " ")}
-          </h2>
-          <ul className="mt-3 space-y-2 text-sm">
-            {status.documents.map((document) => (
-              <li key={document.kind}>
-                <strong className="capitalize">
-                  {document.kind.replaceAll("_", " ")}
-                </strong>{" "}
-                — {document.status}
-                {document.rejection_reason && (
-                  <p className="text-destructive">
-                    {document.rejection_reason}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <FacilityVerificationStatus status={status} />
     </div>
+  );
+}
+
+function FacilityVerificationStatus({
+  status,
+}: {
+  status: ReturnType<typeof useFacilityVerification>["status"];
+}) {
+  if (!status) return null;
+  return (
+    <section className="bg-card rounded-xl border p-6">
+      <h2 className="font-semibold">
+        Review status: {status.status.replaceAll("_", " ")}
+      </h2>
+      <ul className="mt-3 space-y-2 text-sm">
+        {status.documents.map((document) => (
+          <li key={document.kind}>
+            <strong className="capitalize">
+              {document.kind.replaceAll("_", " ")}
+            </strong>{" "}
+            — {document.status}
+            {document.rejection_reason && (
+              <p className="text-destructive">{document.rejection_reason}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function FacilityVerificationSubmission({
+  submit,
+  registration,
+  setRegistration,
+  certificateRef,
+  licenceRef,
+  busy,
+}: {
+  submit: (event: React.FormEvent<HTMLFormElement>) => Promise<void>;
+  registration: string;
+  setRegistration: import("react").Dispatch<
+    import("react").SetStateAction<string>
+  >;
+  certificateRef: import("react").RefObject<File | null>;
+  licenceRef: import("react").RefObject<File | null>;
+  busy: boolean;
+}) {
+  return (
+    <form onSubmit={submit} className="bg-card space-y-5 rounded-xl border p-6">
+      <div className="space-y-2">
+        <Label htmlFor="registration">Registration number</Label>
+        <Input
+          id="registration"
+          value={registration}
+          onChange={(event) => setRegistration(event.target.value)}
+          minLength={4}
+          maxLength={120}
+          required
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="certificate">Registration certificate</Label>
+        <Input
+          id="certificate"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          onChange={(event) => {
+            certificateRef.current = event.target.files?.[0] ?? null;
+          }}
+          required
+        />
+        <p className="text-muted-foreground text-xs">
+          PDF, JPG or PNG, up to 10 MB.
+        </p>
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="licence">Operating licence</Label>
+        <Input
+          id="licence"
+          type="file"
+          accept="application/pdf,image/jpeg,image/png"
+          onChange={(event) => {
+            licenceRef.current = event.target.files?.[0] ?? null;
+          }}
+          required
+        />
+      </div>
+      <Button disabled={busy}>
+        {busy ? "Uploading…" : "Submit for verification"}
+      </Button>
+    </form>
   );
 }

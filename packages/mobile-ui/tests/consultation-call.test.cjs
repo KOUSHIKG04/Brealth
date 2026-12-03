@@ -40,6 +40,9 @@ function harness() {
     useMemo(fn) {
       return fn();
     },
+    useCallback(fn) {
+      return fn;
+    },
   };
   const native = {
     StyleSheet: { create: (value) => value, absoluteFill: {} },
@@ -151,7 +154,17 @@ function nodes(tree, result = []) {
   if (Array.isArray(tree)) tree.forEach((item) => nodes(item, result));
   else {
     result.push(tree);
-    nodes(tree.props?.children, result);
+    if (
+      typeof tree.type === "function" &&
+      [
+        "CallChatPane",
+        "CallHeader",
+        "CallVideoPreview",
+        "CallControls",
+      ].includes(tree.type.name)
+    )
+      nodes(tree.type(tree.props), result);
+    else nodes(tree.props?.children, result);
   }
   return result;
 }

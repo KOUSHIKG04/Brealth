@@ -15,6 +15,7 @@ import {
   weekChart,
 } from "../utils/scheduleOverview";
 import { useSchedulePractice } from "./useSchedulePractice";
+import { localDateKey } from "@startup/contracts";
 
 const modes = ["clinic", "online", "home"] as const;
 
@@ -52,12 +53,10 @@ export function useScheduleOverview() {
       });
     }, [client])
   );
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: doctor.data?.booking_timezone || "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(
+    new Date(),
+    doctor.data?.booking_timezone || "Asia/Kolkata"
+  );
   const services = Object.fromEntries(
     modes.map((mode) => {
       const status = serviceStatus(saved.data, mode, {

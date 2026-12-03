@@ -28,7 +28,7 @@ status and hours. Each chosen service opens its own editor section below, in
 the order chosen: `ScheduleScreen` with `embedded`, keyed by service so each
 draft stays separate, with its own inline publish bar (Review & submit, Pending
 request / Edit, Approved). Closing a service with unpublished edits asks before
-discarding them (`onChangesChange`). The week chart, time off
+discarding them. The page reads each editor’s committed change flag when the doctor closes a service. The week chart, time off
 (`UnavailableTimeManager`) and the appointment recovery policy follow, from
 `useScheduleOverview`. `/schedule?mode=` opens a service; the old
 `/manage-schedule/[mode]` route redirects there, and schedule notices open the
@@ -197,6 +197,9 @@ identify the patient-payment requirement.
   display maps and local types live in the feature's `utils` and `types` modules.
   Consultation screens reuse this owner rather than implementing another form.
 - `features/profile`, `features/locations`: doctor/practice profile and address UI.
+  Clinic and personal address routes share the location picker view. Each route
+  owns its map controller and draft store. Profile and onboarding derive the
+  personal address from the current clinic address while the doctor opts in.
 - `features/notifications`: device notification registration and interactions.
   Its `components/NotificationDrawer.tsx` composes the shared `mobile-ui` drawer;
   `hooks/useNotificationDrawer.ts` keeps notification queries, mutations, cache

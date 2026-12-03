@@ -337,7 +337,7 @@ test("appointment reason modal cancels without writes, keeps failed drafts and s
       "@startup/contracts": { formatDisplayDate: (value) => String(value) },
       "../server/actions": {
         changePortalAppointment: async (input) => {
-          writes.push(JSON.parse(JSON.stringify(input)));
+          writes.push(structuredClone(input));
           return response;
         },
       },

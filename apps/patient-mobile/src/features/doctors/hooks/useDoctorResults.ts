@@ -17,6 +17,18 @@ import {
 import type { DoctorResultsScreenProps } from "../types/doctor-results";
 import { supabase, useMobileSession } from "../../../services/supabase";
 
+type OnlinePages = {
+  searchKey: string;
+  offset: number;
+  previousRows: PublicPractice[];
+};
+
+function mergeOnlineRows(previous: PublicPractice[], page: PublicPractice[]) {
+  const rows = new Map(previous.map((item) => [item.practice_id, item]));
+  for (const item of page) rows.set(item.practice_id, item);
+  return [...rows.values()];
+}
+
 export function useDoctorResults({
   symptom,
   consultationType,
@@ -38,8 +50,15 @@ export function useDoctorResults({
   } | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [onlineOffset, setOnlineOffset] = useState(0);
-  const [onlineRows, setOnlineRows] = useState<PublicPractice[]>([]);
+  const searchKey = JSON.stringify([symptom, consultationType]);
+  const [pagination, setPagination] = useState<OnlinePages>({
+    searchKey,
+    offset: 0,
+    previousRows: [],
+  });
+  const currentSearch = pagination.searchKey === searchKey;
+  if (!currentSearch) setPagination({ searchKey, offset: 0, previousRows: [] });
+  const onlineOffset = currentSearch ? pagination.offset : 0;
   const locationRequested = useRef(false);
   const savedLocations = useQuery({
     queryKey: ["my-patient-locations", profile?.patient_id],
@@ -77,22 +96,32 @@ export function useDoctorResults({
       }),
     enabled: Boolean(supabase) && isOnline,
   });
-  useEffect(() => {
-    setOnlineOffset(0);
-    setOnlineRows([]);
-  }, [symptom, consultationType]);
-  useEffect(() => {
-    if (!isOnline || !onlineQuery.data) return;
-    setOnlineRows((previous) => {
-      if (onlineOffset === 0) return onlineQuery.data;
-      const merged = new Map(previous.map((item) => [item.practice_id, item]));
-      for (const item of onlineQuery.data) merged.set(item.practice_id, item);
-      return [...merged.values()];
-    });
-  }, [isOnline, onlineOffset, onlineQuery.data]);
+  const onlineRows = useMemo(() => {
+    if (!isOnline || !currentSearch) return [];
+    if (!onlineQuery.data) return pagination.previousRows;
+    return onlineOffset === 0
+      ? onlineQuery.data
+      : mergeOnlineRows(pagination.previousRows, onlineQuery.data);
+  }, [
+    isOnline,
+    currentSearch,
+    onlineOffset,
+    onlineQuery.data,
+    pagination.previousRows,
+  ]);
+  const setOnlineOffset = (update: number | ((offset: number) => number)) => {
+    setPagination((previous) => ({
+      searchKey,
+      offset: typeof update === "function" ? update(previous.offset) : update,
+      previousRows: onlineRows,
+    }));
+  };
   const isLoading = isOnline ? onlineQuery.isLoading : query.isLoading;
   const isError = isOnline ? onlineQuery.isError : query.isError;
-  const rows = useMemo(() => isOnline ? onlineRows : (query.data ?? []), [isOnline, onlineRows, query.data]);
+  const rows = useMemo(
+    () => (isOnline ? onlineRows : (query.data ?? [])),
+    [isOnline, onlineRows, query.data]
+  );
   useToastFeedback({
     error:
       locationError ||
@@ -220,8 +249,7 @@ export function useDoctorResults({
           }),
         staleTime: 0,
       });
-      setOnlineOffset(0);
-      setOnlineRows(firstPage);
+      setPagination({ searchKey, offset: 0, previousRows: firstPage });
     },
     isOnline,
     filter,

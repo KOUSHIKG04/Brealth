@@ -85,11 +85,8 @@ export function useDoctorBooking({
   const selectedConsultationType =
     overrideConsultationType ?? (consultationType as ConsultationType);
   const isOnline = selectedConsultationType === "Online";
-  const serviceMode = isOnline
-    ? "online"
-    : selectedConsultationType === "Home Visit"
-      ? "home"
-      : "clinic";
+  const serviceMode =
+    consultationServiceModes[selectedConsultationType] ?? "clinic";
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     Crypto.randomUUID()
   );
@@ -108,183 +105,30 @@ export function useDoctorBooking({
     locationId?: string;
   } | null>(null);
   const [openingConfirmation, setOpeningConfirmation] = useState(false);
-  const [coordinates, setCoordinates] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const savedLocations = useQuery({
-    queryKey: ["my-patient-locations", profile?.patient_id],
-    queryFn: () => listMyPatientLocations(supabase!),
-    enabled: Boolean(supabase && profile?.patient_id && !isOnline),
-  });
-  const selectedLocation = savedLocations.data?.find(
-    (item: SavedPatientLocation) => item.selected
+  const { coordinates, selectedLocation, homeAddress } = useBookingLocation(
+    profile?.patient_id,
+    isOnline
   );
-  const homeAddress = selectedLocation
-    ? formatSavedLocation(selectedLocation)
-    : "";
-
-  useEffect(() => {
-    if (isOnline) return;
-    if (savedLocations.isLoading) return;
-    if (
-      selectedLocation?.latitude != null &&
-      selectedLocation.longitude != null
-    ) {
-      if (
-        coordinates?.latitude !== selectedLocation.latitude ||
-        coordinates?.longitude !== selectedLocation.longitude
-      ) {
-        setCoordinates({
-          latitude: selectedLocation.latitude,
-          longitude: selectedLocation.longitude,
-        });
-      }
-      return;
-    }
-    if (coordinates) return;
-    let active = true;
-
-    void (async () => {
-      try {
-        const permission = await Location.requestForegroundPermissionsAsync();
-        if (!permission.granted) return;
-        const position = await Location.getCurrentPositionAsync({
-          accuracy: Location.Accuracy.Balanced,
-        });
-        if (active)
-          setCoordinates({
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude,
-          });
-      } catch {
-        /* Doctor details remain available when location cannot be read. */
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [
-    coordinates,
-    isOnline,
-    savedLocations.isLoading,
-    selectedLocation?.latitude,
-    selectedLocation?.longitude,
-  ]);
-
-  const practiceQuery = useQuery({
-    queryKey: [
-      "public-practice",
-      initialPracticeId,
-      serviceMode,
-      isOnline ? null : coordinates?.latitude,
-      isOnline ? null : coordinates?.longitude,
-    ],
-    queryFn: () =>
-      listPublicDoctorPractices(
-        supabase!,
-        initialPracticeId,
-        serviceMode,
-        isOnline ? null : coordinates
-      ),
-    enabled: Boolean(supabase && initialPracticeId),
-  });
-
-  const locations = practiceQuery.data ?? [];
-  const practiceId =
-    locations.find((item) => item.practice_id === selectedPracticeId)
-      ?.practice_id ??
-    locations[0]?.practice_id ??
-    initialPracticeId;
-  useToastFeedback({
-    error: practiceQuery.isError ? "Could not load this doctor." : "",
-  });
-
-  const servicePrefix =
-    selectedConsultationType === "Online"
-      ? "online-"
-      : selectedConsultationType === "Home Visit"
-        ? "home-"
-        : "clinic-";
-
-  const matchingServices =
-    practiceQuery.data?.filter(
-      (item) =>
-        item.practice_id === practiceId &&
-        item.service_code.startsWith(servicePrefix)
-    ) ?? [];
-
-  const slotsQuery = useQuery({
-    queryKey: ["clinic-slots", practiceId, serviceMode],
-    // Up to 288 five-minute options per day across a rolling 30-day horizon.
-    queryFn: () =>
-      listPracticeClinicSlots(
-        supabase!,
-        practiceId,
-        undefined,
-        10000,
-        serviceMode
-      ),
-    enabled: Boolean(supabase && practiceId),
-  });
-
-  // In-person times the app cannot book (taken, walk-in only, full), shown
-  // with a label. Shares the "clinic-slots" prefix, so every refresh of the
-  // slots also refreshes these.
-  const clinicBoardQuery = useQuery({
-    queryKey: ["clinic-slots", practiceId, "board"],
-    queryFn: () => listPracticeClinicTimeBoard(supabase!, practiceId),
-    enabled: Boolean(supabase && practiceId && serviceMode === "clinic"),
-  });
-
-  useFocusEffect(
-    useCallback(() => {
-      void queryClient.invalidateQueries({
-        queryKey: ["public-practice", initialPracticeId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["practice-bio", practiceId],
-      });
-      void queryClient.invalidateQueries({
-        queryKey: ["clinic-slots", practiceId],
-      });
-    }, [practiceId, initialPracticeId, queryClient])
-  );
-
-  const familyQuery = useQuery({
-    queryKey: ["my-family-profiles"],
-    queryFn: () => listMyFamilyProfiles(supabase!),
-    enabled: Boolean(supabase && profile?.patient_id),
-  });
-
-  const patientDetail = useQuery({
-    queryKey: ["my-patient-profile-detail"],
-    queryFn: () => getMyPatientProfileDetail(supabase!),
-    enabled: Boolean(supabase && profile?.patient_id),
-  });
-
-  const slots =
-    slotsQuery.data?.filter(
-      (item) =>
-        item.practice_id === practiceId && item.service_mode === serviceMode
-    ) ?? [];
-
-  const displayedServiceId =
-    slots[0]?.practice_service_id ??
-    matchingServices.find((item) => item.practice_service_id === serviceId)
-      ?.practice_service_id ??
-    matchingServices[0]?.practice_service_id;
-
-  const practice =
-    matchingServices.find(
-      (item) => item.practice_service_id === displayedServiceId
-    ) ?? matchingServices[0];
-
-  const bioQuery = useQuery({
-    queryKey: ["practice-bio", practiceId, displayedServiceId],
-    queryFn: () =>
-      getPublicPracticeBio(supabase!, practiceId, displayedServiceId!),
-    enabled: Boolean(supabase && practiceId && displayedServiceId),
+  const {
+    practiceQuery,
+    locations,
+    practiceId,
+    slotsQuery,
+    familyQuery,
+    patientDetail,
+    slots,
+    displayedServiceId,
+    practice,
+    bioQuery,
+    clinicBoardQuery,
+  } = useBookablePractice({
+    initialPracticeId,
+    selectedPracticeId,
+    serviceId,
+    serviceMode,
+    coordinates: isOnline ? null : coordinates,
+    patientId: profile?.patient_id,
+    queryClient,
   });
 
   const confirmationSlot = slots.find(
@@ -667,12 +511,7 @@ export function useDoctorBooking({
     openingConfirmation,
     setOpeningConfirmation,
     selectedLocation,
-    homeLocationReady: Boolean(
-      selectedLocation?.latitude != null &&
-      selectedLocation.longitude != null &&
-      selectedLocation.building?.trim() &&
-      selectedLocation.city?.trim()
-    ),
+    homeLocationReady: isBookableHomeAddress(selectedLocation),
     practiceQuery,
     locations,
     practiceId,
@@ -685,4 +524,269 @@ export function useDoctorBooking({
     bioQuery,
     book,
   };
+}
+
+const consultationServiceModes = {
+  Online: "online",
+  "Home Visit": "home",
+  "Clinic Visit": "clinic",
+} as const;
+
+type BookingServiceMode = (typeof consultationServiceModes)[ConsultationType];
+
+type BookingLocation = { latitude: number; longitude: number };
+
+type PublicPractice = Awaited<
+  ReturnType<typeof listPublicDoctorPractices>
+>[number];
+
+type ClinicSlot = Awaited<ReturnType<typeof listPracticeClinicSlots>>[number];
+
+function useBookingLocation(
+  patientId: string | null | undefined,
+  isOnline: boolean
+) {
+  const [coordinates, setCoordinates] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+  const savedLocations = useQuery({
+    queryKey: ["my-patient-locations", patientId],
+    queryFn: () => listMyPatientLocations(supabase!),
+    enabled: Boolean(supabase && patientId && !isOnline),
+  });
+  const selectedLocation = savedLocations.data?.find(
+    (item: SavedPatientLocation) => item.selected
+  );
+  const homeAddress = selectedLocation
+    ? formatSavedLocation(selectedLocation)
+    : "";
+
+  useEffect(() => {
+    if (isOnline) return;
+    if (savedLocations.isLoading) return;
+    if (
+      selectedLocation?.latitude != null &&
+      selectedLocation.longitude != null
+    ) {
+      if (
+        coordinates?.latitude !== selectedLocation.latitude ||
+        coordinates?.longitude !== selectedLocation.longitude
+      ) {
+        setCoordinates({
+          latitude: selectedLocation.latitude,
+          longitude: selectedLocation.longitude,
+        });
+      }
+      return;
+    }
+    if (coordinates) return;
+    let active = true;
+
+    void (async () => {
+      try {
+        const permission = await Location.requestForegroundPermissionsAsync();
+        if (!permission.granted) return;
+        const position = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.Balanced,
+        });
+        if (active)
+          setCoordinates({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+          });
+      } catch {
+        /* Doctor details remain available when location cannot be read. */
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [
+    coordinates,
+    isOnline,
+    savedLocations.isLoading,
+    selectedLocation?.latitude,
+    selectedLocation?.longitude,
+  ]);
+
+  return { coordinates, selectedLocation, homeAddress };
+}
+
+function useBookablePractice({
+  initialPracticeId,
+  selectedPracticeId,
+  serviceId,
+  serviceMode,
+  coordinates,
+  patientId,
+  queryClient,
+}: {
+  initialPracticeId: string;
+  selectedPracticeId: string;
+  serviceId: string;
+  serviceMode: BookingServiceMode;
+  coordinates: BookingLocation | null;
+  patientId: string | null | undefined;
+  queryClient: ReturnType<typeof useQueryClient>;
+}) {
+  const isOnline = serviceMode === "online";
+  const practiceQuery = useQuery({
+    queryKey: [
+      "public-practice",
+      initialPracticeId,
+      serviceMode,
+      isOnline ? null : coordinates?.latitude,
+      isOnline ? null : coordinates?.longitude,
+    ],
+    queryFn: () =>
+      listPublicDoctorPractices(
+        supabase!,
+        initialPracticeId,
+        serviceMode,
+        coordinates
+      ),
+    enabled: Boolean(supabase && initialPracticeId),
+  });
+
+  const locations = practiceQuery.data ?? [];
+  const { practiceId, matchingServices } = selectBookingPractice(
+    locations,
+    selectedPracticeId,
+    initialPracticeId,
+    serviceMode
+  );
+  useToastFeedback({
+    error: practiceQuery.isError ? "Could not load this doctor." : "",
+  });
+
+  const slotsQuery = useQuery({
+    queryKey: ["clinic-slots", practiceId, serviceMode],
+    // Up to 288 five-minute options per day across a rolling 30-day horizon.
+    queryFn: () =>
+      listPracticeClinicSlots(
+        supabase!,
+        practiceId,
+        undefined,
+        10000,
+        serviceMode
+      ),
+    enabled: Boolean(supabase && practiceId),
+  });
+
+  // In-person times the app cannot book (taken, walk-in only, full), shown
+  // with a label. Shares the "clinic-slots" prefix, so every refresh of the
+  // slots also refreshes these.
+  const enabled = Boolean(supabase && practiceId);
+  const clinicBoardQuery = useQuery({
+    queryKey: ["clinic-slots", practiceId, "board"],
+    queryFn: () => listPracticeClinicTimeBoard(supabase!, practiceId),
+    enabled: enabled && serviceMode === "clinic",
+  });
+
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({
+        queryKey: ["public-practice", initialPracticeId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["practice-bio", practiceId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["clinic-slots", practiceId],
+      });
+    }, [practiceId, initialPracticeId, queryClient])
+  );
+
+  const familyQuery = useQuery({
+    queryKey: ["my-family-profiles"],
+    queryFn: () => listMyFamilyProfiles(supabase!),
+    enabled: Boolean(supabase && patientId),
+  });
+
+  const patientDetail = useQuery({
+    queryKey: ["my-patient-profile-detail"],
+    queryFn: () => getMyPatientProfileDetail(supabase!),
+    enabled: Boolean(supabase && patientId),
+  });
+
+  const slots =
+    slotsQuery.data?.filter(
+      (item) =>
+        item.practice_id === practiceId && item.service_mode === serviceMode
+    ) ?? [];
+
+  const { displayedServiceId, practice } = selectBookingService(
+    slots,
+    matchingServices,
+    serviceId
+  );
+
+  const bioQuery = useQuery({
+    queryKey: ["practice-bio", practiceId, displayedServiceId],
+    queryFn: () =>
+      getPublicPracticeBio(supabase!, practiceId, displayedServiceId!),
+    enabled: enabled && Boolean(displayedServiceId),
+  });
+
+  return {
+    practiceQuery,
+    locations,
+    practiceId,
+    slotsQuery,
+    familyQuery,
+    patientDetail,
+    slots,
+    displayedServiceId,
+    practice,
+    bioQuery,
+    clinicBoardQuery,
+  };
+}
+
+function selectBookingPractice(
+  locations: PublicPractice[],
+  selectedPracticeId: string,
+  initialPracticeId: string,
+  mode: BookingServiceMode
+) {
+  const practiceId =
+    locations.find((item) => item.practice_id === selectedPracticeId)
+      ?.practice_id ??
+    locations[0]?.practice_id ??
+    initialPracticeId;
+  const matchingServices = locations.filter(
+    (item) =>
+      item.practice_id === practiceId &&
+      item.service_code.startsWith(`${mode}-`)
+  );
+  return { practiceId, matchingServices };
+}
+
+function selectBookingService(
+  slots: ClinicSlot[],
+  matchingServices: PublicPractice[],
+  serviceId: string
+) {
+  const defaultService = matchingServices[0];
+  const displayedServiceId =
+    slots[0]?.practice_service_id ??
+    matchingServices.find((item) => item.practice_service_id === serviceId)
+      ?.practice_service_id ??
+    defaultService?.practice_service_id;
+  const practice =
+    matchingServices.find(
+      (item) => item.practice_service_id === displayedServiceId
+    ) ?? defaultService;
+  return { displayedServiceId, practice };
+}
+
+function isBookableHomeAddress(location: SavedPatientLocation | undefined) {
+  return Boolean(
+    location &&
+    location.latitude != null &&
+    location.longitude != null &&
+    location.building?.trim() &&
+    location.city?.trim()
+  );
 }

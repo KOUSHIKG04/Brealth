@@ -66,62 +66,16 @@ export function DoctorResultsScreen({
               Find a doctor for your care
             </Text>
           </View>
-          <View style={styles.filterActions}>
-            <Dropdown
-              accessibilityLabel="Sort doctors"
-              options={
-                isOnline
-                  ? filterOptions.filter(
-                      (option) => option.value !== "distance"
-                    )
-                  : filterOptions
-              }
-              value={filter}
-              onValueChange={(value) => {
-                setFilter(value as SortBy);
-                setSortOrder(
-                  value === "rating" || value === "experience" ? "desc" : "asc"
-                );
-                if (value === "distance" && !coordinates)
-                  void requestLocation();
-              }}
-              triggerLabel="Filter"
-              chevronSize={12}
-              chevronColor={colors.patient.primaryDark}
-              containerStyle={styles.filterContainer}
-              triggerStyle={styles.filterTrigger}
-              valueStyle={styles.filterValue}
-              compact
-              menuWidth={176}
-            />
-            <Pressable
-              accessibilityLabel={
-                sortOrder === "asc"
-                  ? "Sort ascending (tap for descending)"
-                  : "Sort descending (tap for ascending)"
-              }
-              accessibilityRole="button"
-              onPress={toggleSortOrder}
-              style={({ pressed }) => [
-                styles.sortOrderButton,
-                pressed && styles.sortOrderButtonPressed,
-              ]}
-            >
-              {sortOrder === "asc" ? (
-                <ArrowUp
-                  color={colors.patient.primaryDark}
-                  size={14}
-                  strokeWidth={2.4}
-                />
-              ) : (
-                <ArrowDown
-                  color={colors.patient.primaryDark}
-                  size={14}
-                  strokeWidth={2.4}
-                />
-              )}
-            </Pressable>
-          </View>
+          <DoctorResultsSorting
+            isOnline={isOnline}
+            filter={filter}
+            setFilter={setFilter}
+            setSortOrder={setSortOrder}
+            coordinates={coordinates}
+            requestLocation={requestLocation}
+            sortOrder={sortOrder}
+            toggleSortOrder={toggleSortOrder}
+          />
         </View>
       </View>
       <FadedScrollView
@@ -331,3 +285,85 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
 });
+
+function DoctorResultsSorting({
+  isOnline,
+  filter,
+  setFilter,
+  setSortOrder,
+  coordinates,
+  requestLocation,
+  sortOrder,
+  toggleSortOrder,
+}: {
+  isOnline: boolean;
+  filter: import("../types/doctor-results").DoctorFilter;
+  setFilter: import("react").Dispatch<
+    import("react").SetStateAction<
+      import("../types/doctor-results").DoctorFilter
+    >
+  >;
+  setSortOrder: import("react").Dispatch<
+    import("react").SetStateAction<"asc" | "desc">
+  >;
+  coordinates: { latitude: number; longitude: number } | null;
+  requestLocation: () => Promise<void>;
+  sortOrder: "asc" | "desc";
+  toggleSortOrder: () => void;
+}) {
+  return (
+    <View style={styles.filterActions}>
+      <Dropdown
+        accessibilityLabel="Sort doctors"
+        options={
+          isOnline
+            ? filterOptions.filter((option) => option.value !== "distance")
+            : filterOptions
+        }
+        value={filter}
+        onValueChange={(value) => {
+          setFilter(value as SortBy);
+          setSortOrder(
+            value === "rating" || value === "experience" ? "desc" : "asc"
+          );
+          if (value === "distance" && !coordinates) void requestLocation();
+        }}
+        triggerLabel="Filter"
+        chevronSize={12}
+        chevronColor={colors.patient.primaryDark}
+        containerStyle={styles.filterContainer}
+        triggerStyle={styles.filterTrigger}
+        valueStyle={styles.filterValue}
+        compact
+        menuWidth={176}
+      />
+      <Pressable
+        accessibilityLabel={
+          sortOrder === "asc"
+            ? "Sort ascending (tap for descending)"
+            : "Sort descending (tap for ascending)"
+        }
+        accessibilityRole="button"
+        onPress={toggleSortOrder}
+        style={({ pressed }) => [
+          styles.sortOrderButton,
+          pressed && styles.sortOrderButtonPressed,
+        ]}
+      >
+        {sortOrder === "asc" ? (
+          <ArrowUp
+            color={colors.patient.primaryDark}
+            size={14}
+            strokeWidth={2.4}
+          />
+        ) : (
+          <ArrowDown
+            color={colors.patient.primaryDark}
+            size={14}
+            strokeWidth={2.4}
+          />
+        )}
+      </Pressable>
+    </View>
+  );
+}

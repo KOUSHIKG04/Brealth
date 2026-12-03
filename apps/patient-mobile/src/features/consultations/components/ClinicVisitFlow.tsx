@@ -55,54 +55,15 @@ export function ClinicVisitFlow({
         <QueueStatus appointment={item} />
       ) : (
         <>
-          <Card
-            variant="plain"
-            backgroundColor={colors.white}
-            borderRadius={radius.md}
-            borderWidth={0}
-            borderColor="transparent"
-            gap={12}
-            padding={20}
-            style={[styles.centeredCard, styles.flatCard, styles.noBorderCard]}
-          >
-            <View
-              style={styles.qrSurface}
-              accessibilityLabel="Clinic check-in QR code"
-            >
-              {qr ? (
-                <QRCode value={qr} size={190} />
-              ) : issueQr.isPending ? (
-                <Loader theme="patient" />
-              ) : null}
-            </View>
-            <Text variant="inherit" style={styles.checkInCode}>
-              {appointment.id.slice(-8)}
-            </Text>
-            <Text variant="inherit" style={styles.centeredDescription}>
-              {qr
-                ? "Show this check-in code at reception or to your doctor. It expires in five minutes."
-                : !live
-                  ? "Open this visit from My Bookings to access your check-in QR."
-                  : issueQr.isError
-                    ? "Could not load your QR code. Try again."
-                    : !item
-                      ? "Your appointment is not available yet."
-                      : canShowQr
-                        ? "Generate a fresh QR code before checking in."
-                        : item.status === "confirmed" &&
-                            item.queue_state === "awaiting_arrival"
-                          ? "Your QR code is available on the day of your in-person (OPD) appointment."
-                          : `Appointment ${item.status.replaceAll("_", " ")}. Check-in is unavailable.`}
-            </Text>
-            {canShowQr ? (
-              <Button
-                label={qr ? "Refresh QR code" : "Generate check-in QR"}
-                loading={issueQr.isPending}
-                disabled={issueQr.isPending}
-                onPress={refreshQr}
-              />
-            ) : null}
-          </Card>
+          <ClinicArrivalInstructions
+            qr={qr}
+            issueQr={issueQr}
+            appointment={appointment}
+            live={live}
+            item={item}
+            canShowQr={canShowQr}
+            refreshQr={refreshQr}
+          />
           <Card
             variant="outlined"
             borderRadius={radius.md}
@@ -154,8 +115,6 @@ const styles = StyleSheet.create({
   },
   flatCard: {
     boxShadow: "none",
-    elevation: 0,
-    shadowOpacity: 0,
   },
   noBorderCard: {
     borderWidth: 0,
@@ -209,3 +168,90 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
 });
+
+function ClinicArrivalInstructions({
+  qr,
+  issueQr,
+  appointment,
+  live,
+  item,
+  canShowQr,
+  refreshQr,
+}: {
+  qr: string | null;
+  issueQr: ReturnType<typeof useClinicCheckIn>["issueQr"];
+  appointment: import("../../appointments/types/appointment").Appointment;
+  live: boolean;
+  item: ReturnType<typeof useClinicCheckIn>["item"];
+  canShowQr: boolean;
+  refreshQr: () => void;
+}) {
+  return (
+    <Card
+      variant="plain"
+      backgroundColor={colors.white}
+      borderRadius={radius.md}
+      borderWidth={0}
+      borderColor="transparent"
+      gap={12}
+      padding={20}
+      style={[styles.centeredCard, styles.flatCard, styles.noBorderCard]}
+    >
+      <View
+        style={styles.qrSurface}
+        accessibilityLabel="Clinic check-in QR code"
+      >
+        {qr ? (
+          <QRCode value={qr} size={190} />
+        ) : issueQr.isPending ? (
+          <Loader theme="patient" />
+        ) : null}
+      </View>
+      <Text variant="inherit" style={styles.checkInCode}>
+        {appointment.id.slice(-8)}
+      </Text>
+      <Text variant="inherit" style={styles.centeredDescription}>
+        {clinicArrivalMessage({
+          qr,
+          live,
+          error: issueQr.isError,
+          item,
+          canShowQr,
+        })}
+      </Text>
+      {canShowQr ? (
+        <Button
+          label={qr ? "Refresh QR code" : "Generate check-in QR"}
+          loading={issueQr.isPending}
+          disabled={issueQr.isPending}
+          onPress={refreshQr}
+        />
+      ) : null}
+    </Card>
+  );
+}
+
+function clinicArrivalMessage({
+  qr,
+  live,
+  error,
+  item,
+  canShowQr,
+}: {
+  qr: string | null;
+  live: boolean;
+  error: boolean;
+  item: ReturnType<typeof useClinicCheckIn>["item"];
+  canShowQr: boolean;
+}) {
+  if (qr)
+    return "Show this check-in code at reception or to your doctor. It expires in five minutes.";
+  if (!live)
+    return "Open this visit from My Bookings to access your check-in QR.";
+  if (error) return "Could not load your QR code. Try again.";
+  if (!item) return "Your appointment is not available yet.";
+  if (canShowQr) return "Generate a fresh QR code before checking in.";
+  if (item.status === "confirmed" && item.queue_state === "awaiting_arrival")
+    return "Your QR code is available on the day of your in-person (OPD) appointment.";
+  return `Appointment ${item.status.replaceAll("_", " ")}. Check-in is unavailable.`;
+}

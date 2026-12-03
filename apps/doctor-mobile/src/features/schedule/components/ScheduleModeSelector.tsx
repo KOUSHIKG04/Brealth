@@ -15,6 +15,7 @@ export function ScheduleModeSelector({
   services,
   onToggle,
 }: ScheduleModeSelectorProps) {
+  const selectedModes = new Set(modes);
   return (
     <ScheduleSection title="Services">
       <Label variant="caption" muted>
@@ -22,7 +23,7 @@ export function ScheduleModeSelector({
       </Label>
       <View style={ui.wrap}>
         {scheduleServices.map((service) => {
-          const selected = modes.includes(service.mode);
+          const selected = selectedModes.has(service.mode);
           return (
             <Pressable
               key={service.mode}

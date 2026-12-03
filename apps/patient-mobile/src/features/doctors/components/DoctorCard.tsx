@@ -63,125 +63,180 @@ export default function DoctorCard({
     onPress?.();
   };
 
-  if (variant === "profile") {
-    return (
-      <Card
-        accessibilityLabel={`${name}, ${specialty}${hideFee || !fee ? "" : `, consultation fee ${fee}`}`}
-        variant="outlined"
-        backgroundColor="#E6F4F3"
-        // borderColor="#E0E5EB"
-        borderRadius={radius.md}
-        // borderWidth={1}
-        gap={13}
-        onPress={onPress ? handlePress : undefined}
-        onTouchStart={onPress ? handleTouchStart : undefined}
-        onTouchMove={onPress ? handleTouchMove : undefined}
-        pressRetentionOffset={8}
-        padding={16}
-        style={[styles.cardSurface, style]}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.avatarSquare}>
-            <UserRound color={colors.white} size={25} strokeWidth={2} />
+  const interaction = onPress
+    ? {
+        onPress: handlePress,
+        onTouchStart: handleTouchStart,
+        onTouchMove: handleTouchMove,
+      }
+    : undefined;
+  const card = {
+    name,
+    degree,
+    department,
+    specialty,
+    contextLabel,
+    displayExperience: hideExperience ? "" : experience,
+    displayRating: showRating ? rating : "",
+    displayFee: hideFee ? "" : fee,
+  };
+  const profile = variant === "profile";
+  const distanceLabel =
+    distanceMeters == null
+      ? ""
+      : `${(distanceMeters / 1000).toFixed(1)} km away`;
+  const sizing = profile
+    ? { borderRadius: radius.md, gap: 13, padding: 16 }
+    : { borderRadius: radius.lg, gap: 10, padding: 14 };
+  const accessibilityLabel = doctorCardAccessibilityLabel(
+    card,
+    profile,
+    distanceLabel
+  );
+  return (
+    <Card
+      accessibilityLabel={accessibilityLabel}
+      variant="outlined"
+      backgroundColor="#E6F4F3"
+      {...sizing}
+      {...interaction}
+      pressRetentionOffset={8}
+      style={[styles.cardSurface, style]}
+    >
+      {profile ? (
+        <DoctorProfileCard {...card} />
+      ) : (
+        <DoctorDirectoryCard
+          {...card}
+          detail={variant === "detail"}
+          distanceLabel={distanceLabel}
+        />
+      )}
+    </Card>
+  );
+}
+
+type DoctorCardContent = Pick<
+  DoctorCardProps,
+  "name" | "specialty" | "contextLabel"
+> & {
+  degree: string;
+  department: string | null;
+  displayExperience?: string;
+  displayRating?: string;
+  displayFee: string;
+};
+
+function doctorCardAccessibilityLabel(
+  card: DoctorCardContent,
+  profile: boolean,
+  distanceLabel: string
+) {
+  const parts = [card.name, card.specialty];
+  if (!profile && card.displayRating)
+    parts.push(`rating ${card.displayRating}`);
+  if (card.displayFee) parts.push(`consultation fee ${card.displayFee}`);
+  if (!profile && distanceLabel) parts.push(distanceLabel);
+  return parts.join(", ");
+}
+
+function DoctorProfileCard({
+  name,
+  specialty,
+  contextLabel,
+  degree,
+  displayExperience,
+  displayRating,
+}: DoctorCardContent) {
+  return (
+    <>
+      <View style={styles.headerRow}>
+        <View style={styles.avatarSquare}>
+          <UserRound color={colors.white} size={25} strokeWidth={2} />
+        </View>
+
+        <View style={styles.doctorInfo}>
+          <View style={styles.nameRow}>
+            <Text
+              variant="cardHeading"
+              numberOfLines={1}
+              style={styles.profileName}
+            >
+              {name}
+            </Text>
+            {contextLabel ? (
+              <View style={styles.contextBadge}>
+                <Text variant="caption" style={styles.contextBadgeText}>
+                  {contextLabel}
+                </Text>
+              </View>
+            ) : null}
           </View>
 
-          <View style={styles.doctorInfo}>
-            <View style={styles.nameRow}>
-              <Text
-                variant="cardHeading"
-                numberOfLines={1}
-                style={styles.profileName}
-              >
-                {name}
-              </Text>
-              {contextLabel ? (
-                <View style={styles.contextBadge}>
-                  <Text variant="caption" style={styles.contextBadgeText}>
-                    {contextLabel}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
-            {degree ? (
-              <Text
-                variant="label"
-                numberOfLines={1}
-                style={styles.secondaryText}
-              >
-                {degree}
-              </Text>
-            ) : null}
-
+          {degree ? (
             <Text
               variant="label"
               numberOfLines={1}
-              style={styles.specialtyText}
+              style={styles.secondaryText}
             >
-              {specialty}
+              {degree}
             </Text>
-          </View>
+          ) : null}
+
+          <Text variant="label" numberOfLines={1} style={styles.specialtyText}>
+            {specialty}
+          </Text>
         </View>
+      </View>
 
-        {(!hideExperience && experience) || (showRating && rating) ? (
-          <View style={styles.profileGrid}>
-            {!hideExperience && experience ? (
-              <MetricCell
-                icon={
-                  <Briefcase
-                    color={colors.patient.primaryDark}
-                    size={14}
-                    strokeWidth={2}
-                  />
-                }
-                label="Experience"
-                value={experience}
-              />
-            ) : null}
-            {showRating && rating ? (
-              <MetricCell icon={<StarIcon />} label="Rating" value={rating} />
-            ) : null}
-          </View>
-        ) : null}
-      </Card>
-    );
-  }
+      {displayExperience || displayRating ? (
+        <View style={styles.profileGrid}>
+          {displayExperience ? (
+            <MetricCell
+              icon={
+                <Briefcase
+                  color={colors.patient.primaryDark}
+                  size={14}
+                  strokeWidth={2}
+                />
+              }
+              label="Experience"
+              value={displayExperience}
+            />
+          ) : null}
+          {displayRating ? (
+            <MetricCell
+              icon={<StarIcon />}
+              label="Rating"
+              value={displayRating}
+            />
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+}
 
+function DoctorDirectoryCard({
+  name,
+  specialty,
+  displayRating,
+  displayFee,
+  displayExperience,
+  detail,
+  degree,
+  department,
+  contextLabel,
+  distanceLabel,
+}: DoctorCardContent & { detail: boolean; distanceLabel: string }) {
   return (
-    <Card
-      accessibilityLabel={`${name}, ${specialty}${showRating && rating ? `, rating ${rating}` : ""}${hideFee || !fee ? "" : `, consultation fee ${fee}`}${distanceMeters == null ? "" : `, ${(distanceMeters / 1000).toFixed(1)} km away`}`}
-      variant="outlined"
-      backgroundColor="#E6F4F3"
-      borderRadius={radius.lg}
-      gap={10}
-      onPress={onPress ? handlePress : undefined}
-      onTouchStart={onPress ? handleTouchStart : undefined}
-      onTouchMove={onPress ? handleTouchMove : undefined}
-      pressRetentionOffset={8}
-      padding={14}
-      style={[styles.cardSurface, style]}
-    >
-      <View
-        style={[
-          styles.headerRow,
-          variant === "detail" && styles.detailHeaderRow,
-        ]}
-      >
-        <View
-          style={[
-            styles.avatarSquare,
-            variant === "detail" && styles.detailAvatar,
-          ]}
-        >
+    <>
+      <View style={[styles.headerRow, detail && styles.detailHeaderRow]}>
+        <View style={[styles.avatarSquare, detail && styles.detailAvatar]}>
           <UserRound color={colors.white} size={26} strokeWidth={1.8} />
         </View>
 
-        <View
-          style={[
-            styles.doctorInfo,
-            variant === "detail" && styles.detailDoctorInfo,
-          ]}
-        >
+        <View style={[styles.doctorInfo, detail && styles.detailDoctorInfo]}>
           <Text variant="cardHeading" numberOfLines={1} style={styles.nameLine}>
             <Text variant="cardHeading" style={styles.nameText}>
               {name}
@@ -212,22 +267,22 @@ export default function DoctorCard({
             >
               {specialty}
             </Text>
-            {showRating && rating ? (
+            {displayRating ? (
               <Text variant="label" numberOfLines={1} style={styles.ratingText}>
-                {rating}
+                {displayRating}
               </Text>
             ) : null}
           </View>
-          {contextLabel || distanceMeters != null ? (
+          {contextLabel || distanceLabel ? (
             <View style={styles.contextDistanceRow}>
               {contextLabel ? (
                 <Text variant="label" style={styles.contextInline}>
                   {contextLabel}
                 </Text>
               ) : null}
-              {distanceMeters != null ? (
+              {distanceLabel ? (
                 <Text variant="label" style={styles.distanceText}>
-                  {(distanceMeters / 1000).toFixed(1)} km away
+                  {distanceLabel}
                 </Text>
               ) : null}
             </View>
@@ -235,26 +290,37 @@ export default function DoctorCard({
         </View>
       </View>
 
-      {(!hideExperience && experience) || (!hideFee && fee) ? (
-        <View style={styles.pillRow}>
-          {!hideExperience && experience ? (
-            <Pill balanced={Boolean(fee && !hideFee)}>
-              <Text variant="label" style={styles.pillText}>
-                {experience}
-              </Text>
-            </Pill>
-          ) : null}
-          {!hideFee && fee ? (
-            <Pill balanced={Boolean(experience && !hideExperience)}>
-              <Text
-                variant="label"
-                style={styles.pillText}
-              >{`Consultation Fee ${fee}`}</Text>
-            </Pill>
-          ) : null}
-        </View>
+      <DoctorDirectoryMetrics
+        displayExperience={displayExperience}
+        displayFee={displayFee}
+      />
+    </>
+  );
+}
+
+function DoctorDirectoryMetrics({
+  displayExperience,
+  displayFee,
+}: Pick<DoctorCardContent, "displayExperience" | "displayFee">) {
+  if (!displayExperience && !displayFee) return null;
+  return (
+    <View style={styles.pillRow}>
+      {displayExperience ? (
+        <Pill balanced={Boolean(displayFee)}>
+          <Text variant="label" style={styles.pillText}>
+            {displayExperience}
+          </Text>
+        </Pill>
       ) : null}
-    </Card>
+      {displayFee ? (
+        <Pill balanced={Boolean(displayExperience)}>
+          <Text
+            variant="label"
+            style={styles.pillText}
+          >{`Consultation Fee ${displayFee}`}</Text>
+        </Pill>
+      ) : null}
+    </View>
   );
 }
 

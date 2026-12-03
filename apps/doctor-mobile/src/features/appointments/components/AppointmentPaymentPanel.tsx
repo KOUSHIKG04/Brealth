@@ -120,37 +120,12 @@ export function AppointmentPaymentPanel({ item }: { item: ClinicAppointment }) {
           disabled={mutation.isPending}
         />
       ) : null}
-      {billing.can_manage &&
-      billing.enabled &&
-      item.visit_mode === "clinic" &&
-      item.status === "confirmed" &&
-      billing.appointment_id === item.id &&
-      billing.due_minor > 0 ? (
-        <>
-          <Label>
-            Confirm cash has been received and the patient has accepted the
-            displayed payment terms.
-          </Label>
-          <PaymentDisclosure title="Payment and refund terms">
-            <Label>{billing.policy_text}</Label>
-          </PaymentDisclosure>
-          <Button
-            theme="doctor"
-            label={`Confirm cash received · ${appointmentMoney(billing.due_minor)}`}
-            disabled={mutation.isPending || note.trim().length < 2}
-            onPress={() =>
-              mutation.mutate(() =>
-                recordAppointmentCash(
-                  supabase!,
-                  item.id,
-                  billing.due_minor,
-                  note
-                )
-              )
-            }
-          />
-        </>
-      ) : null}
+      <AppointmentCashCollection
+        billing={billing}
+        item={item}
+        mutation={mutation}
+        note={note}
+      />
       {billing.refunds.map((refund) => (
         <View key={refund.id} style={{ gap: 12 }}>
           <PaymentDivider />
@@ -316,4 +291,48 @@ function ProviderPayment({
       </PaymentDisclosure>
     </View>
   );
+}
+
+function AppointmentCashCollection({
+  billing,
+  item,
+  mutation,
+  note,
+}: {
+  billing: import("@startup/contracts").AppointmentBilling;
+  item: import("@startup/contracts").ClinicAppointment;
+  mutation: import("@tanstack/react-query").UseMutationResult<
+    unknown,
+    Error,
+    () => Promise<unknown>,
+    unknown
+  >;
+  note: string;
+}) {
+  return billing.can_manage &&
+    billing.enabled &&
+    item.visit_mode === "clinic" &&
+    item.status === "confirmed" &&
+    billing.appointment_id === item.id &&
+    billing.due_minor > 0 ? (
+    <>
+      <Label>
+        Confirm cash has been received and the patient has accepted the
+        displayed payment terms.
+      </Label>
+      <PaymentDisclosure title="Payment and refund terms">
+        <Label>{billing.policy_text}</Label>
+      </PaymentDisclosure>
+      <Button
+        theme="doctor"
+        label={`Confirm cash received · ${appointmentMoney(billing.due_minor)}`}
+        disabled={mutation.isPending || note.trim().length < 2}
+        onPress={() =>
+          mutation.mutate(() =>
+            recordAppointmentCash(supabase!, item.id, billing.due_minor, note)
+          )
+        }
+      />
+    </>
+  ) : null;
 }

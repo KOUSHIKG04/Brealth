@@ -85,132 +85,23 @@ export default function LoginScreen() {
         <Text variant="bodySmall" style={styles.tagline}>
           Right Care. Right Time.
         </Text>
-        {emailOpen ? (
-          <View style={styles.form}>
-            <Text variant="screenTitle" style={styles.formHeading}>
-              {confirmationPending
-                ? "Check your email"
-                : emailMode === "signup"
-                  ? "Create your account"
-                  : "Sign in with email"}
-            </Text>
-            {confirmationPending ? (
-              <>
-                <Text variant="bodySmall" style={styles.info}>
-                  Open the confirmation link sent to {email.trim()}, then return
-                  and sign in to complete your doctor profile.
-                </Text>
-                <OnboardingButton
-                  label="Back to sign in"
-                  onPress={() => {
-                    setConfirmationPending(false);
-                    setEmailMode("signin");
-                    setPassword("");
-                    setConfirmPassword("");
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="Email"
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  keyboardType="email-address"
-                  placeholder="your@email.com"
-                  placeholderTextColor={colors.ui.cardDescription}
-                  value={email}
-                  onChangeText={setEmail}
-                  style={styles.input}
-                  editable={!busy}
-                />
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="Password"
-                  autoComplete={
-                    emailMode === "signup" ? "new-password" : "password"
-                  }
-                  secureTextEntry
-                  placeholder="Password"
-                  placeholderTextColor={colors.ui.cardDescription}
-                  value={password}
-                  onChangeText={setPassword}
-                  style={styles.input}
-                  editable={!busy}
-                />
-                {emailMode === "signup" ? (
-                  <Input
-                    variant="unstyled"
-                    accessibilityLabel="Confirm password"
-                    autoComplete="new-password"
-                    secureTextEntry
-                    placeholder="Confirm password"
-                    placeholderTextColor={colors.ui.cardDescription}
-                    value={confirmPassword}
-                    onChangeText={setConfirmPassword}
-                    style={styles.input}
-                    editable={!busy}
-                  />
-                ) : null}
-
-                <OnboardingButton
-                  loading={busy}
-                  label={
-                    busy
-                      ? "Please wait…"
-                      : emailMode === "signup"
-                        ? "Create account"
-                        : "Sign in"
-                  }
-                  disabled={
-                    busy ||
-                    !email ||
-                    !password ||
-                    (emailMode === "signup" && !confirmPassword)
-                  }
-                  onPress={() =>
-                    void (emailMode === "signup" ? signUp() : signIn())
-                  }
-                />
-                {devPasswordLoginEnabled ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={switchEmailMode}
-                    disabled={busy}
-                  >
-                    <Text variant="label" style={styles.switchText}>
-                      {emailMode === "signup"
-                        ? "Already have an account? Sign in"
-                        : "New here? Create an account"}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </>
-            )}
-          </View>
-        ) : (
-          <>
-            <Image source={doctor} style={styles.doctor} resizeMode="contain" />
-            <View style={styles.choices}>
-              <OnboardingButton
-                variant="outline"
-                label="Continue with Phone"
-                onPress={() => router.push("/phone")}
-              />
-            </View>
-            <Text variant="bodySmall" style={styles.terms}>
-              By continuing, you agree to our{"\n"}
-              <Text variant="inherit" style={styles.link}>
-                Terms of Services
-              </Text>{" "}
-              and{" "}
-              <Text variant="inherit" style={styles.link}>
-                Privacy Policy
-              </Text>
-            </Text>
-          </>
-        )}
+        <DoctorEmailLoginForm
+          emailOpen={emailOpen}
+          confirmationPending={confirmationPending}
+          emailMode={emailMode}
+          email={email}
+          setConfirmationPending={setConfirmationPending}
+          setEmailMode={setEmailMode}
+          setPassword={setPassword}
+          setConfirmPassword={setConfirmPassword}
+          setEmail={setEmail}
+          busy={busy}
+          password={password}
+          confirmPassword={confirmPassword}
+          signUp={signUp}
+          signIn={signIn}
+          switchEmailMode={switchEmailMode}
+        />
       </View>
     </OnboardingShell>
   );
@@ -268,3 +159,177 @@ const styles = StyleSheet.create({
     padding: 8,
   },
 });
+
+function DoctorEmailLoginForm({
+  emailOpen,
+  confirmationPending,
+  emailMode,
+  email,
+  setConfirmationPending,
+  setEmailMode,
+  setPassword,
+  setConfirmPassword,
+  setEmail,
+  busy,
+  password,
+  confirmPassword,
+  signUp,
+  signIn,
+  switchEmailMode,
+}: {
+  emailOpen: boolean;
+  confirmationPending: boolean;
+  emailMode: "signin" | "signup";
+  email: string;
+  setConfirmationPending: import("react").Dispatch<
+    import("react").SetStateAction<boolean>
+  >;
+  setEmailMode: import("react").Dispatch<
+    import("react").SetStateAction<"signin" | "signup">
+  >;
+  setPassword: import("react").Dispatch<import("react").SetStateAction<string>>;
+  setConfirmPassword: import("react").Dispatch<
+    import("react").SetStateAction<string>
+  >;
+  setEmail: import("react").Dispatch<import("react").SetStateAction<string>>;
+  busy: boolean;
+  password: string;
+  confirmPassword: string;
+  signUp: () => Promise<void>;
+  signIn: () => Promise<void>;
+  switchEmailMode: () => void;
+}) {
+  if (!emailOpen)
+    return (
+      <>
+        <Image source={doctor} style={styles.doctor} resizeMode="contain" />
+        <View style={styles.choices}>
+          <OnboardingButton
+            variant="outline"
+            label="Continue with Phone"
+            onPress={() => router.push("/phone")}
+          />
+        </View>
+        <Text variant="bodySmall" style={styles.terms}>
+          By continuing, you agree to our{"\n"}
+          <Text variant="inherit" style={styles.link}>
+            Terms of Services
+          </Text>{" "}
+          and{" "}
+          <Text variant="inherit" style={styles.link}>
+            Privacy Policy
+          </Text>
+        </Text>
+      </>
+    );
+  if (confirmationPending)
+    return (
+      <View style={styles.form}>
+        <Text variant="screenTitle" style={styles.formHeading}>
+          Check your email
+        </Text>
+        <>
+          <Text variant="bodySmall" style={styles.info}>
+            Open the confirmation link sent to {email.trim()}, then return and
+            sign in to complete your doctor profile.
+          </Text>
+          <OnboardingButton
+            label="Back to sign in"
+            onPress={() => {
+              setConfirmationPending(false);
+              setEmailMode("signin");
+              setPassword("");
+              setConfirmPassword("");
+            }}
+          />
+        </>
+      </View>
+    );
+
+  const signingUp = emailMode === "signup";
+  const copy = emailFormCopy[emailMode];
+  const submit = signingUp ? signUp : signIn;
+  const disabled =
+    busy || !email || !password || (signingUp && !confirmPassword);
+
+  return (
+    <View style={styles.form}>
+      <Text variant="screenTitle" style={styles.formHeading}>
+        {copy.heading}
+      </Text>
+      <>
+        <Input
+          variant="unstyled"
+          accessibilityLabel="Email"
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="your@email.com"
+          placeholderTextColor={colors.ui.cardDescription}
+          value={email}
+          onChangeText={setEmail}
+          style={styles.input}
+          editable={!busy}
+        />
+        <Input
+          variant="unstyled"
+          accessibilityLabel="Password"
+          autoComplete={copy.autoComplete}
+          secureTextEntry
+          placeholder="Password"
+          placeholderTextColor={colors.ui.cardDescription}
+          value={password}
+          onChangeText={setPassword}
+          style={styles.input}
+          editable={!busy}
+        />
+        {signingUp ? (
+          <Input
+            variant="unstyled"
+            accessibilityLabel="Confirm password"
+            autoComplete="new-password"
+            secureTextEntry
+            placeholder="Confirm password"
+            placeholderTextColor={colors.ui.cardDescription}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            style={styles.input}
+            editable={!busy}
+          />
+        ) : null}
+        <OnboardingButton
+          loading={busy}
+          label={busy ? "Please wait…" : copy.submit}
+          disabled={disabled}
+          onPress={() => void submit()}
+        />
+        {devPasswordLoginEnabled ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={switchEmailMode}
+            disabled={busy}
+          >
+            <Text variant="label" style={styles.switchText}>
+              {copy.switchMode}
+            </Text>
+          </Pressable>
+        ) : null}
+      </>
+    </View>
+  );
+}
+
+const emailFormCopy = {
+  signin: {
+    heading: "Sign in with email",
+    submit: "Sign in",
+    autoComplete: "password",
+    switchMode: "New here? Create an account",
+  },
+  signup: {
+    heading: "Create your account",
+    submit: "Create account",
+    autoComplete: "new-password",
+    switchMode: "Already have an account? Sign in",
+  },
+} as const;

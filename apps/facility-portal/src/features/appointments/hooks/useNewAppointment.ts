@@ -16,6 +16,12 @@ import {
 import { executePortalAppointmentCheckout } from "../server/paymentActions";
 import { payPortalAppointment } from "../services/appointmentCheckout";
 import { useQueryClient } from "@tanstack/react-query";
+import { localDateKey, createZonedDateFormatter } from "@startup/contracts";
+
+const clinicTimeFormatter = createZonedDateFormatter("en-IN", {
+  hour: "numeric",
+  minute: "2-digit",
+});
 
 export function useNewAppointment({ onCreated }: NewAppointmentDialogProps) {
   const router = useRouter();
@@ -167,13 +173,7 @@ export function useNewAppointment({ onCreated }: NewAppointmentDialogProps) {
   // server confirms the actual time when booking.
   const isToday =
     clinicDay !== null &&
-    clinicDay.local_day ===
-      new Intl.DateTimeFormat("en-CA", {
-        timeZone: clinicDay.timezone,
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      }).format(new Date());
+    clinicDay.local_day === localDateKey(new Date(), clinicDay.timezone);
   const nextSlot = isToday
     ? (slots.find((item) => item.state === "open") ?? null)
     : null;
@@ -235,11 +235,9 @@ export function useNewAppointment({ onCreated }: NewAppointmentDialogProps) {
               "The appointment has not been confirmed. Refresh its payment status."
             );
           const time = result.startsAt
-            ? new Intl.DateTimeFormat("en-IN", {
-                timeZone: clinicDay.timezone,
-                hour: "numeric",
-                minute: "2-digit",
-              }).format(new Date(result.startsAt))
+            ? clinicTimeFormatter(clinicDay.timezone).format(
+                new Date(result.startsAt)
+              )
             : null;
           toast.add({
             title: "Appointment booked",

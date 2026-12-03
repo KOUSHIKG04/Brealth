@@ -5,6 +5,8 @@ import ts from "typescript";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 
+const dateContracts = load("../../../../packages/contracts/src/utils/dates.ts");
+
 test("schedule drawer stays on the directory, navigates services locally and blocks dismissal while saving", () => {
   const state = [];
   let cursor = 0;
@@ -395,6 +397,7 @@ function editor({
       },
       "@startup/contracts": {
         ...scheduleContracts,
+        ...dateContracts,
         doctorScheduleSettingsSchema: { safeParse: () => ({ success: true }) },
         formatDisplayDate: (value) => value,
       },
@@ -445,7 +448,16 @@ function editor({
       if (Array.isArray(node)) return node.forEach(walk);
       if (!node || typeof node !== "object") return;
       nodes.push(node);
-      walk(node.props?.children);
+      if (
+        [
+          "FacilityScheduleState",
+          "FacilityScheduleWorkingDays",
+          "FacilityScheduleWorkingHours",
+          "FacilityScheduleDurationPreview",
+        ].includes(node.type?.name)
+      )
+        walk(node.type(node.props));
+      else walk(node.props?.children);
     }
     const entry = FacilityDoctorScheduleScreen({
       practiceId: "practice-a",
@@ -776,7 +788,11 @@ test("web pause waits for explicit confirmation and a patient-facing reason", ()
       : node && typeof node === "object"
         ? [
             node,
-            ...flatten(node.props?.children),
+            ...flatten(
+              node.type?.name === "FacilityScheduleConflictActions"
+                ? node.type(node.props)
+                : node.props?.children
+            ),
             ...flatten(node.props?.actions),
           ]
         : [];
@@ -859,6 +875,7 @@ test("schedule calendar preserves date-only selections and booking date bounds",
     {
       "react/jsx-runtime": { jsx, jsxs: jsx },
       "@startup/web-ui/components/ui/calendar": { Calendar: "Calendar" },
+      "@startup/contracts": dateContracts,
     }
   );
   const changes = [];
@@ -914,6 +931,7 @@ test("facility staff edit a doctor's shift rotation and publish it with a start 
       "react/jsx-runtime": { jsx, jsxs: jsx },
       "@startup/contracts": {
         ...shiftContracts,
+        ...dateContracts,
         formatDisplayDate: (value) => value,
       },
       "@startup/web-ui/components/ui/button": { Button: "Button" },
@@ -940,7 +958,18 @@ test("facility staff edit a doctor's shift rotation and publish it with a start 
     Array.isArray(node)
       ? node.flatMap(flatten)
       : node && typeof node === "object"
-        ? [node, ...flatten(node.props?.children)]
+        ? [
+            node,
+            ...flatten(
+              [
+                "FacilityShiftTemplates",
+                "FacilityRotationPattern",
+                "FacilityRotationOverrides",
+              ].includes(node.type?.name)
+                ? node.type(node.props)
+                : node.props?.children
+            ),
+          ]
         : [];
   const render = () => {
     cursor = 0;

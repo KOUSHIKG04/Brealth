@@ -1,3 +1,4 @@
+import { memo, useCallback, useMemo } from "react";
 import { useBookingGuide } from "../hooks/useBookingGuide";
 import { steps } from "../utils/bookingGuideConstants";
 import { AppText as Text, Button, SafeAreaView } from "@startup/mobile-ui";
@@ -19,7 +20,18 @@ export function BookingGuideScreen() {
   const { pageWidth, heroHeight, step, setStep, pages, scrollToStep, close } =
     useBookingGuide();
   const last = step === steps.length - 1;
-  const artWidth = pageWidth - 40;
+  const renderStep = useCallback(
+    ({ item, index }: { item: (typeof steps)[number]; index: number }) => (
+      <BookingGuidePage
+        item={item}
+        index={index}
+        active={step === index}
+        pageWidth={pageWidth}
+        heroHeight={heroHeight}
+      />
+    ),
+    [step, pageWidth, heroHeight]
+  );
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
@@ -76,47 +88,7 @@ export function BookingGuideScreen() {
               )
             )
           }
-          renderItem={({ item, index }) => (
-            <ScrollView
-              style={{ width: pageWidth }}
-              contentContainerStyle={styles.page}
-              showsVerticalScrollIndicator={false}
-              accessibilityElementsHidden={step !== index}
-              importantForAccessibility={
-                step === index ? "auto" : "no-hide-descendants"
-              }
-            >
-              <View style={[styles.stage, { height: heroHeight }]}>
-                <Image
-                  source={item.image}
-                  resizeMode="contain"
-                  accessible={false}
-                  style={{
-                    width: artWidth * item.imageScale,
-                    height: heroHeight * item.imageScale,
-                  }}
-                />
-              </View>
-
-              <View style={styles.copy}>
-                <View style={styles.stepPill}>
-                  <Text variant="labelSmall" style={styles.stepPillText}>
-                    Step {index + 1} of {steps.length}
-                  </Text>
-                </View>
-                <Text
-                  variant="screenTitle"
-                  accessibilityRole="header"
-                  style={styles.title}
-                >
-                  {item.title}
-                </Text>
-                <Text variant="body" style={styles.description}>
-                  {item.description}
-                </Text>
-              </View>
-            </ScrollView>
-          )}
+          renderItem={renderStep}
         />
 
         <View style={styles.footer}>
@@ -147,6 +119,69 @@ export function BookingGuideScreen() {
     </SafeAreaView>
   );
 }
+
+const BookingGuidePage = memo(function BookingGuidePage({
+  item,
+  index,
+  active,
+  pageWidth,
+  heroHeight,
+}: {
+  item: (typeof steps)[number];
+  index: number;
+  active: boolean;
+  pageWidth: number;
+  heroHeight: number;
+}) {
+  const pageStyle = useMemo(() => ({ width: pageWidth }), [pageWidth]);
+  const stageStyle = useMemo(
+    () => [styles.stage, { height: heroHeight }],
+    [heroHeight]
+  );
+  const imageStyle = useMemo(
+    () => ({
+      width: (pageWidth - 40) * item.imageScale,
+      height: heroHeight * item.imageScale,
+    }),
+    [pageWidth, heroHeight, item.imageScale]
+  );
+  return (
+    <ScrollView
+      style={pageStyle}
+      contentContainerStyle={styles.page}
+      showsVerticalScrollIndicator={false}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? "auto" : "no-hide-descendants"}
+    >
+      <View style={stageStyle}>
+        <Image
+          source={item.image}
+          resizeMode="contain"
+          accessible={false}
+          style={imageStyle}
+        />
+      </View>
+
+      <View style={styles.copy}>
+        <View style={styles.stepPill}>
+          <Text variant="labelSmall" style={styles.stepPillText}>
+            Step {index + 1} of {steps.length}
+          </Text>
+        </View>
+        <Text
+          variant="screenTitle"
+          accessibilityRole="header"
+          style={styles.title}
+        >
+          {item.title}
+        </Text>
+        <Text variant="body" style={styles.description}>
+          {item.description}
+        </Text>
+      </View>
+    </ScrollView>
+  );
+});
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.white },

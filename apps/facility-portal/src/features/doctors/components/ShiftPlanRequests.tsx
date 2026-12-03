@@ -45,12 +45,18 @@ function PlanSummary({ plan }: { plan: ShiftPlan }) {
         ))}
       </ul>
       <div className="space-y-1">
-        {plan.rotation.map((week, index) => (
-          <p key={index} className="text-muted-foreground">
-            Week {index + 1}:{" "}
-            {week.map((key, day) => `${weekdays[day]} ${name(key)}`).join(", ")}
-          </p>
-        ))}
+        {plan.rotation.map((week, index) => {
+          const startDate = new Date(plan.effective_from + "T00:00:00Z");
+          startDate.setUTCDate(startDate.getUTCDate() + index * 7);
+          return (
+            <p key={startDate.toISOString()} className="text-muted-foreground">
+              Week {index + 1}:{" "}
+              {week
+                .map((key, day) => `${weekdays[day]} ${name(key)}`)
+                .join(", ")}
+            </p>
+          );
+        })}
       </div>
       {plan.overrides.length ? (
         <p className="text-muted-foreground">

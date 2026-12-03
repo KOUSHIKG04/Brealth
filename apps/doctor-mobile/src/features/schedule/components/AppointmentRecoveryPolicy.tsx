@@ -99,13 +99,11 @@ export function AppointmentRecoveryPolicy({
   });
   const update = (value: Partial<PolicyDraft>) =>
     setEdits({ ...draft, ...value });
-  const summary = saved.data
-    ? `${saved.data.max_self_reschedules ?? 1} self-service ${
-        (saved.data.max_self_reschedules ?? 1) === 1
-          ? "reschedule"
-          : "reschedules"
-      }`
-    : "Patient reschedules";
+  const summary = recoveryPolicySummary(saved.data);
+  const fieldsDisabled = !saved.data || mutation.isPending;
+  const busy = mutation.isPending || request.isPending;
+  const saveBlocked = fieldsDisabled || !edits || request.isPending;
+  const save = approvalRequired ? request.mutate : mutation.mutate;
   return (
     <Accordion
       title="Appointment recovery"
@@ -128,7 +126,7 @@ export function AppointmentRecoveryPolicy({
       ) : null}
       <RescheduleCutoffPicker
         value={draft.rescheduleCutoffMinutes}
-        disabled={!saved.data || mutation.isPending}
+        disabled={fieldsDisabled}
         onChange={(rescheduleCutoffMinutes) =>
           update({ rescheduleCutoffMinutes })
         }
@@ -139,7 +137,7 @@ export function AppointmentRecoveryPolicy({
         suffix=""
         min={0}
         max={10}
-        disabled={!saved.data || mutation.isPending}
+        disabled={fieldsDisabled}
         onChange={(maxSelfReschedules) => update({ maxSelfReschedules })}
       />
       {mutation.isError ? (
@@ -165,14 +163,18 @@ export function AppointmentRecoveryPolicy({
         label={
           approvalRequired ? "Submit for approval" : "Save recovery policy"
         }
-        disabled={
-          !edits || !saved.data || mutation.isPending || request.isPending
-        }
-        loading={mutation.isPending || request.isPending}
-        onPress={() =>
-          approvalRequired ? request.mutate() : mutation.mutate()
-        }
+        disabled={saveBlocked}
+        loading={busy}
+        onPress={() => save()}
       />
     </Accordion>
   );
+}
+
+function recoveryPolicySummary(
+  saved: Awaited<ReturnType<typeof getMySchedulePreferences>> | undefined
+) {
+  if (!saved) return "Patient reschedules";
+  const count = saved.max_self_reschedules ?? 1;
+  return `${count} self-service ${count === 1 ? "reschedule" : "reschedules"}`;
 }

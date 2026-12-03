@@ -41,13 +41,17 @@ export function BookingTimeSection({
   const bookingsRemaining = dailyAllowances.length
     ? Math.min(dateSlots.length, ...dailyAllowances)
     : null;
+  const settled = !loading && !error;
+  const hasSlots = dateSlots.length > 0;
+  const emptyDate = selectedDate && settled && !hasSlots;
+  const noSlotsLabel = unavailableTimeLabel(appClosed, booked.length > 0);
   return (
     <View style={styles.bookingSection}>
       <View style={styles.sectionHeadingRow}>
         <Text variant="sectionHeading" style={styles.sectionTitle}>
           Select time
         </Text>
-        {bookingsRemaining !== null && !loading && !error ? (
+        {bookingsRemaining !== null && settled ? (
           <Text variant="bodySmall" style={styles.availability}>
             {bookingsRemaining === 1
               ? "1 booking left"
@@ -55,21 +59,17 @@ export function BookingTimeSection({
           </Text>
         ) : null}
       </View>
-      {dateSlots.length > 0 && !loading && !error ? (
+      {hasSlots && settled ? (
         <Text variant="bodySmall" style={styles.availability}>
           Choose any available time below.
         </Text>
       ) : null}
-      {selectedDate && !loading && !error && dateSlots.length === 0 ? (
+      {emptyDate ? (
         <Text variant="bodySmall" style={styles.availability}>
-          {appClosed
-            ? "App booking closed for this date. Choose another date."
-            : booked.length
-              ? "All times on this date are booked. Choose another date."
-              : "Not available on this date. Choose another date."}
+          {noSlotsLabel}
         </Text>
       ) : null}
-      {!selectedDate && !loading && !error ? (
+      {!selectedDate && settled ? (
         <Text variant="bodySmall" style={styles.availability}>
           No appointment times in this month. Choose another month or check back
           later.
@@ -109,4 +109,11 @@ export function BookingTimeSection({
       </View>
     </View>
   );
+}
+
+function unavailableTimeLabel(closed: boolean, hasBookedTimes: boolean) {
+  if (closed) return "App booking closed for this date. Choose another date.";
+  if (hasBookedTimes)
+    return "All times on this date are booked. Choose another date.";
+  return "Not available on this date. Choose another date.";
 }

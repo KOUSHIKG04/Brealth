@@ -10,6 +10,7 @@ import {
 import { userErrorMessage, type ShiftPlanInput } from "@startup/contracts";
 import { useToast } from "@startup/mobile-ui";
 import { supabase } from "../../../services/supabase";
+import { localDateKey } from "@startup/contracts";
 
 type Mode = "clinic" | "online" | "home";
 
@@ -33,12 +34,7 @@ export function useShiftPlan(practiceId: string | null, mode: Mode) {
     enabled: Boolean(supabase),
   });
   const zone = doctor.data?.booking_timezone || "Asia/Kolkata";
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(new Date(), zone);
   const forMode = (plans.data ?? []).filter(
     (plan) => plan.service_mode === mode
   );

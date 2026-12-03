@@ -26,8 +26,9 @@ export function weekChart(
 ): WeekChart | null {
   if (!saved) return null;
   const settings = preferencesToScheduleSettings(saved);
+  const publishedModes = new Set(saved.published_modes ?? []);
   const services = chartModes
-    .filter((mode) => saved.published_modes?.includes(mode))
+    .filter((mode) => publishedModes.has(mode))
     .filter((mode) => mode !== "home" || saved.home_visits)
     .map((mode) => {
       const draft = draftFromSettings(settings, mode);

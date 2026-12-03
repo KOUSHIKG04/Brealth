@@ -1,7 +1,7 @@
 "use client";
 
 import type { DashboardDoctorRequestsProps } from "../types/dashboardDoctorRequests";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listMyFacilityDoctorRequests } from "@startup/data-access";
 import { createBrowserSupabaseClient } from "@/lib/supabase/browser";
@@ -14,11 +14,15 @@ export function useDashboardDoctorRequests({
   initialRequests,
 }: DashboardDoctorRequestsProps) {
   useFacilityDoctorRequestEvents(scope);
-  const seen = useRef(
-    new Set(
-      incomingDoctorRequests(initialRequests ?? []).map((request) => request.id)
-    )
+  const [initialSeen] = useState(
+    () =>
+      new Set(
+        incomingDoctorRequests(initialRequests ?? []).map(
+          (request) => request.id
+        )
+      )
   );
+  const seen = useRef(initialSeen);
   const requests = useQuery({
     queryKey: ["facility-doctor-requests", scope],
     queryFn: () => listMyFacilityDoctorRequests(createBrowserSupabaseClient()),
@@ -30,9 +34,10 @@ export function useDashboardDoctorRequests({
   });
   const pending = incomingDoctorRequests(requests.data ?? []);
   useEffect(() => {
+    const previous = seen.current;
     if (!requests.data) return;
     const incoming = incomingDoctorRequests(requests.data).filter(
-      (request) => !seen.current.has(request.id)
+      (request) => !previous.has(request.id)
     );
     seen.current = new Set(
       incomingDoctorRequests(requests.data).map((request) => request.id)

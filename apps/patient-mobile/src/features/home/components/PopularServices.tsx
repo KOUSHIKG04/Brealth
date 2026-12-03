@@ -72,8 +72,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   serviceIconContainer: {
-    elevation: 0,
-    shadowOpacity: 0,
+    boxShadow: "none",
   },
   serviceLabel: {
     color: colors.patient.text,

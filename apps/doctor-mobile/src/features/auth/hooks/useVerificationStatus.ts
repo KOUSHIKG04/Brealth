@@ -68,32 +68,14 @@ export function useVerificationStatus() {
   const canContinue = allApproved && review?.status === "verified" && !blocked;
   const rejected = review?.status === "needs_resubmission";
   const unavailable = Boolean(error && !review);
-  const status = unavailable
-    ? "Status unavailable"
-    : blocked
-      ? "Account suspended"
-      : submitted === false
-        ? "Profile incomplete"
-        : (labels[review?.status ?? "pending"] ?? "Pending review");
-  const Icon =
-    blocked || rejected
-      ? CircleAlert
-      : review?.status === "verified"
-        ? CircleCheck
-        : Clock3;
-  const summary = unavailable
-    ? "Refresh to retrieve the latest decision from Clinzo."
-    : blocked
-      ? "Contact Clinzo support about your account."
-      : submitted === false
-        ? "Complete your profile and upload the required documents to start review."
-        : rejected
-          ? "Read the reviewer’s reasons below and replace the affected documents."
-          : review?.status === "verified"
-            ? "Your profile is verified. You’re ready to continue to your dashboard."
-            : allApproved
-              ? "All required documents are approved. Final Clinzo company verification is still pending."
-              : "Clinzo is reviewing your submitted documents. This page updates while it is open.";
+  const { status, Icon, summary } = verificationPresentation({
+    unavailable,
+    blocked,
+    submitted,
+    rejected,
+    reviewStatus: review?.status,
+    allApproved,
+  });
 
   async function replaceDocument(
     kind: "medical_degree" | "clinic_operating_licence"
@@ -140,7 +122,7 @@ export function useVerificationStatus() {
           type: "error",
         });
     } finally {
-      if (focused.current) setUploading(false);
+      setUploading(false);
     }
   }
 
@@ -169,7 +151,7 @@ export function useVerificationStatus() {
           type: "error",
         });
     } finally {
-      if (focused.current) setContinuing(false);
+      setContinuing(false);
     }
   }
 
@@ -194,4 +176,66 @@ export function useVerificationStatus() {
     replaceDocument,
     continueToDashboard,
   };
+}
+
+function verificationPresentation({
+  unavailable,
+  blocked,
+  submitted,
+  rejected,
+  reviewStatus,
+  allApproved,
+}: {
+  unavailable: boolean;
+  blocked: boolean;
+  submitted: ReturnType<typeof useDoctorVerification>["submitted"];
+  rejected: boolean;
+  reviewStatus?: NonNullable<
+    ReturnType<typeof useDoctorVerification>["review"]
+  >["status"];
+  allApproved: boolean;
+}) {
+  if (unavailable)
+    return {
+      status: "Status unavailable",
+      Icon: blocked ? CircleAlert : Clock3,
+      summary: "Refresh to retrieve the latest decision from Clinzo.",
+    };
+  if (blocked)
+    return {
+      status: "Account suspended",
+      Icon: CircleAlert,
+      summary: "Contact Clinzo support about your account.",
+    };
+  const Icon = rejected
+    ? CircleAlert
+    : reviewStatus === "verified"
+      ? CircleCheck
+      : Clock3;
+  if (submitted === false)
+    return {
+      status: "Profile incomplete",
+      Icon,
+      summary:
+        "Complete your profile and upload the required documents to start review.",
+    };
+  return {
+    status: labels[reviewStatus ?? "pending"] ?? "Pending review",
+    Icon,
+    summary: reviewSummary(rejected, reviewStatus === "verified", allApproved),
+  };
+}
+
+function reviewSummary(
+  rejected: boolean,
+  verified: boolean,
+  allApproved: boolean
+) {
+  if (rejected)
+    return "Read the reviewer’s reasons below and replace the affected documents.";
+  if (verified)
+    return "Your profile is verified. You’re ready to continue to your dashboard.";
+  if (allApproved)
+    return "All required documents are approved. Final Clinzo company verification is still pending.";
+  return "Clinzo is reviewing your submitted documents. This page updates while it is open.";
 }

@@ -54,10 +54,8 @@ export function useDoctorVerification({
           );
       } finally {
         checking.current = false;
-        if (active.current) {
-          setRefreshing(false);
-          setLoading(false);
-        }
+        setRefreshing(false);
+        setLoading(false);
         if (active.current && again.current) {
           again.current = false;
           void refresh(true, false);

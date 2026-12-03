@@ -193,98 +193,21 @@ export function ClockTimePicker({
                   ))}
                 </View>
               </View>
-              <View
-                style={[
-                  styles.dial,
-                  {
-                    width: size,
-                    height: size,
-                    borderRadius: center,
-                    backgroundColor: colors.soft,
-                  },
-                ]}
-                accessibilityRole="adjustable"
-                accessibilityLabel={`Select ${part}`}
-                accessibilityValue={{
-                  min: part === "hour" ? 1 : 0,
-                  max: part === "hour" ? 12 : 59,
-                  now: part === "hour" ? hour : minute,
-                  text:
-                    part === "hour" ? `${hour} ${period}` : `${minute} minutes`,
-                }}
-                accessibilityActions={[
-                  { name: "increment" },
-                  { name: "decrement" },
-                ]}
-                onAccessibilityAction={(e) =>
-                  adjust(e.nativeEvent.actionName === "increment" ? 1 : -1)
-                }
-                onStartShouldSetResponder={() => true}
-                onResponderTerminationRequest={() => false}
-                onResponderGrant={(e) =>
-                  choosePoint(e.nativeEvent.locationX, e.nativeEvent.locationY)
-                }
-                onResponderMove={(e) =>
-                  choosePoint(e.nativeEvent.locationX, e.nativeEvent.locationY)
-                }
-                onResponderRelease={() => {
-                  if (part === "hour") setPart("minute");
-                }}
-              >
-                <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-                  <Svg width={size} height={size}>
-                    <Line
-                      x1={center}
-                      y1={center}
-                      x2={tipX}
-                      y2={tipY}
-                      stroke={colors.primary}
-                      strokeWidth={2}
-                    />
-                    <Circle
-                      cx={center}
-                      cy={center}
-                      r={4}
-                      fill={colors.primary}
-                    />
-                    <Circle cx={tipX} cy={tipY} r={22} fill={colors.primary} />
-                    {Array.from({ length: 12 }, (_, i) => {
-                      const a = (i * Math.PI) / 6;
-                      const pointX = center + Math.sin(a) * radius;
-                      const pointY = center - Math.cos(a) * radius;
-                      // The selected value is rendered inside the indicator below.
-                      // Suppress nearby tick labels so precise minutes do not overlap it.
-                      if (Math.hypot(pointX - tipX, pointY - tipY) < 36)
-                        return null;
-                      return (
-                        <SvgText
-                          key={i}
-                          x={pointX}
-                          y={pointY}
-                          textAnchor="middle"
-                          alignmentBaseline="central"
-                          fontFamily={fontFamilies.regular}
-                          fontSize={17}
-                          fill={colors.text}
-                        >
-                          {part === "hour" ? i || 12 : pad(i * 5)}
-                        </SvgText>
-                      );
-                    })}
-                    <SvgText
-                      x={tipX}
-                      y={tipY}
-                      textAnchor="middle"
-                      alignmentBaseline="central"
-                      fontFamily={fontFamilies.regular}
-                      fontSize={17}
-                      fill={colors.onPrimary}
-                    >
-                      {part === "hour" ? hour : pad(minute)}
-                    </SvgText>
-                  </Svg>
-                </View>
-              </View>
+              <ClockTimeDial
+                size={size}
+                center={center}
+                colors={colors}
+                part={part}
+                hour={hour}
+                minute={minute}
+                period={period}
+                adjust={adjust}
+                choosePoint={choosePoint}
+                setPart={setPart}
+                tipX={tipX}
+                tipY={tipY}
+                radius={radius}
+              />
               <Text
                 variant="caption"
                 style={{
@@ -374,3 +297,120 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
 });
+
+function ClockTimeDial({
+  size,
+  center,
+  colors,
+  part,
+  hour,
+  minute,
+  period,
+  adjust,
+  choosePoint,
+  setPart,
+  tipX,
+  tipY,
+  radius,
+}: {
+  size: number;
+  center: number;
+  colors: ReturnType<typeof useMobileTheme>;
+  part: "hour" | "minute";
+  hour: number;
+  minute: number;
+  period: "AM" | "PM";
+  adjust: (delta: number) => void;
+  choosePoint: (x: number, y: number) => void;
+  setPart: import("react").Dispatch<
+    import("react").SetStateAction<"hour" | "minute">
+  >;
+  tipX: number;
+  tipY: number;
+  radius: number;
+}) {
+  return (
+    <View
+      style={[
+        styles.dial,
+        {
+          width: size,
+          height: size,
+          borderRadius: center,
+          backgroundColor: colors.soft,
+        },
+      ]}
+      accessibilityRole="adjustable"
+      accessibilityLabel={`Select ${part}`}
+      accessibilityValue={{
+        min: part === "hour" ? 1 : 0,
+        max: part === "hour" ? 12 : 59,
+        now: part === "hour" ? hour : minute,
+        text: part === "hour" ? `${hour} ${period}` : `${minute} minutes`,
+      }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={(e) =>
+        adjust(e.nativeEvent.actionName === "increment" ? 1 : -1)
+      }
+      onStartShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) =>
+        choosePoint(e.nativeEvent.locationX, e.nativeEvent.locationY)
+      }
+      onResponderMove={(e) =>
+        choosePoint(e.nativeEvent.locationX, e.nativeEvent.locationY)
+      }
+      onResponderRelease={() => {
+        if (part === "hour") setPart("minute");
+      }}
+    >
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Svg width={size} height={size}>
+          <Line
+            x1={center}
+            y1={center}
+            x2={tipX}
+            y2={tipY}
+            stroke={colors.primary}
+            strokeWidth={2}
+          />
+          <Circle cx={center} cy={center} r={4} fill={colors.primary} />
+          <Circle cx={tipX} cy={tipY} r={22} fill={colors.primary} />
+          {Array.from({ length: 12 }, (_, i) => {
+            const a = (i * Math.PI) / 6;
+            const pointX = center + Math.sin(a) * radius;
+            const pointY = center - Math.cos(a) * radius;
+            // The selected value is rendered inside the indicator below.
+            // Suppress nearby tick labels so precise minutes do not overlap it.
+            if (Math.hypot(pointX - tipX, pointY - tipY) < 36) return null;
+            return (
+              <SvgText
+                key={i}
+                x={pointX}
+                y={pointY}
+                textAnchor="middle"
+                alignmentBaseline="central"
+                fontFamily={fontFamilies.regular}
+                fontSize={17}
+                fill={colors.text}
+              >
+                {part === "hour" ? i || 12 : pad(i * 5)}
+              </SvgText>
+            );
+          })}
+          <SvgText
+            x={tipX}
+            y={tipY}
+            textAnchor="middle"
+            alignmentBaseline="central"
+            fontFamily={fontFamilies.regular}
+            fontSize={17}
+            fill={colors.onPrimary}
+          >
+            {part === "hour" ? hour : pad(minute)}
+          </SvgText>
+        </Svg>
+      </View>
+    </View>
+  );
+}

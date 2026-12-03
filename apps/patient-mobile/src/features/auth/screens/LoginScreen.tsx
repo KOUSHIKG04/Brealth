@@ -177,11 +177,7 @@ const styles = StyleSheet.create({
   },
   switchBtnActive: {
     backgroundColor: colors.patient.primaryDark,
-    shadowColor: colors.patient.primaryDark,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-    elevation: 2,
+    boxShadow: `0px 1px 2px ${colors.patient.primaryDark}33`,
   },
   switchBtnText: {
     fontFamily: fontFamilies.medium,

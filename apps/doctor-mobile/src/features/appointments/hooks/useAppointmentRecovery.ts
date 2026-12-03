@@ -11,8 +11,7 @@ import type { ClinicAppointment } from "@startup/contracts";
 import { useToast } from "@startup/mobile-ui";
 import { supabase } from "../../../services/supabase";
 
-export type RecoveryIntent =
-  "reschedule" | "no_show" | "doctor_unavailable" | "approve" | "reject";
+import type { RecoveryIntent } from "../types/appointment-recovery";
 
 export function useAppointmentRecovery(
   item: ClinicAppointment,

@@ -58,6 +58,9 @@ import {
 } from "../utils/scheduleOverview";
 import type { Schedule } from "../../../types/doctor";
 import { initialSchedule } from "../utils/scheduleDefaults";
+import { localDateKey } from "@startup/contracts";
+
+import type { ScheduleMode } from "../types/schedule-overview";
 
 export function useScheduleEditor({
   mode,
@@ -83,53 +86,21 @@ export function useScheduleEditor({
   useFocusEffect(
     useCallback(() => {
       void queryClient.invalidateQueries({ queryKey: ["my-doctor-schedule"] });
-    }, [queryClient, mode])
+    }, [queryClient])
   );
   const { showToast } = useToast();
-  const { profile } = useMobileSession();
-  const doctorId = profile?.doctor?.id;
-  const doctorProfile = useQuery({
-    queryKey: ["my-doctor-profile"],
-    queryFn: () => getMyDoctorProfile(supabase!),
-    enabled: Boolean(supabase),
-  });
-  const zone = doctorProfile.data?.booking_timezone;
-  const practices = useQuery({
-    queryKey: ["my-practices"],
-    queryFn: () => listMyPractices(supabase!),
-    enabled: Boolean(supabase),
-  });
-  const preferredPractice = useQuery({
-    queryKey: selectedPracticeQueryKey(doctorId),
-    queryFn: () => getSelectedPracticeId(doctorId!),
-    enabled: Boolean(doctorId),
-  });
-  const [practiceId, setPracticeId] = useState<string | null>(null);
-  const availablePractices = practices.data as ClinicPractice[] | undefined;
-  const selectedPracticeId =
-    availablePractices?.find((item) => item.practice_id === practiceId)
-      ?.practice_id ??
-    availablePractices?.find(
-      (item) => item.practice_id === preferredPractice.data
-    )?.practice_id ??
-    availablePractices?.[0]?.practice_id ??
-    null;
-  const selectedPractice = availablePractices?.find(
-    (item) => item.practice_id === selectedPracticeId
-  );
-  const associationRequests = useQuery({
-    queryKey: ["my-doctor-facility-requests"],
-    queryFn: () => listMyDoctorFacilityRequests(supabase!),
-    enabled: Boolean(supabase && availablePractices && !selectedPracticeId),
-  });
-  const requests = associationRequests.data as
-    Awaited<ReturnType<typeof listMyDoctorFacilityRequests>> | undefined;
-  const pendingAssociation = requests?.find(
-    (item) => item.status === "pending"
-  );
-  const rejectedAssociation = requests?.find(
-    (item) => item.status === "rejected"
-  );
+  const {
+    doctorId,
+    doctorProfile,
+    zone,
+    practices,
+    selectedPracticeId,
+    selectedPractice,
+    associationRequests,
+    pendingAssociation,
+    rejectedAssociation,
+    setPracticeId,
+  } = useSchedulePractice();
   const saved = useQuery({
     queryKey: ["my-doctor-schedule", selectedPracticeId],
     queryFn: () => getMySchedulePreferences(supabase!, selectedPracticeId!),
@@ -142,90 +113,26 @@ export function useScheduleEditor({
         ? "Could not load saved schedule."
         : "",
   });
-  const [draft, setDraft] = useState<Schedule>(() => initialSchedule(mode));
-  const dirty = useRef(false);
-  const draftVersion = useRef(0);
-  const draftPractice = useRef<string | null>(null);
-  // Saved copy the draft started from; the base of the three-way merge.
-  const baseSettings = useRef<DoctorScheduleSettings | null>(null);
-  const applySchedule = useCallback(
-    (p: DoctorSchedulePreferences) => {
-      const settings = preferencesToScheduleSettings(p);
-      dirty.current = false;
-      draftVersion.current = Number(p.row_version);
-      draftPractice.current = p.practice_id;
-      baseSettings.current = settings;
-      setDraft(draftFromSettings(settings, mode));
-    },
-    [mode]
-  );
-  useEffect(() => {
-    if (
-      saved.data &&
-      (!dirty.current || draftPractice.current !== selectedPracticeId)
-    )
-      applySchedule(saved.data);
-    else if (
-      !saved.isLoading &&
-      !saved.isError &&
-      draftPractice.current !== selectedPracticeId
-    ) {
-      dirty.current = false;
-      draftVersion.current = 0;
-      draftPractice.current = selectedPracticeId;
-      baseSettings.current = null;
-      setDraft(initialSchedule(mode));
-    }
-  }, [
-    saved.data,
-    saved.isLoading,
-    saved.isError,
-    selectedPracticeId,
-    applySchedule,
-    mode,
-  ]);
+  const {
+    draft,
+    pendingEdits,
+    baseline,
+    version: draftVersion,
+    updateDraft,
+    replaceDraft,
+  } = useScheduleDraft(mode, selectedPracticeId, saved.data);
   const [busy, setBusy] = useState(false);
   // Synchronous guard: state updates are too late to stop a fast double tap.
   const inFlight = useRef(false);
   const [conflict, setConflict] = useState<ScheduleChangePreview | null>(null);
   const [pendingAction, setPendingAction] = useState<string | null>(null);
-  const [effectiveDate, setEffectiveDate] = useState("");
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone || "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-  const startsFrom =
-    effectiveDate && effectiveDate >= today ? effectiveDate : today;
-  useEffect(() => {
-    setEffectiveDate("");
-  }, [selectedPracticeId, mode]);
-  const dailyLimit = mode === "online" ? draft.online : draft.walkIn;
-  const suggestion = suggestConsultationDuration(
-    draft.start,
-    draft.end,
-    dailyLimit,
-    draft.timeBlocks
+  const { today, startsFrom, setEffectiveDate } = useScheduleStartDate(
+    selectedPracticeId,
+    mode,
+    zone
   );
-  // Appointment times the suggested duration would create within the hours.
-  const suggestedTimes = suggestion
-    ? (draft.timeBlocks ?? [{ start: draft.start, end: draft.end }]).flatMap(
-        (block) => previewTimeBlock(block.start, block.end, suggestion)
-      )
-    : [];
-  const currentDuration =
-    mode === "online"
-      ? draft.onlineDuration
-      : mode === "home"
-        ? draft.homeDuration
-        : draft.duration;
-  // Offered inline during setup only; a published duration is never recalculated.
-  const offerSuggestion =
-    mode !== "home" &&
-    suggestion !== null &&
-    suggestion !== currentDuration &&
-    !saved.data?.published_modes?.includes(mode);
+  const { dailyLimit, suggestion, suggestedTimes, offerSuggestion } =
+    scheduleDurationOptions(draft, mode, saved.data);
   const applySuggestion = () => {
     if (suggestion === null) return;
     update(
@@ -234,56 +141,20 @@ export function useScheduleEditor({
         : { duration: suggestion }
     );
   };
-  const busyBlocks = useQuery({
-    queryKey: ["schedule-busy-blocks", selectedPracticeId, mode, startsFrom],
-    queryFn: () =>
-      listMyScheduleBusyBlocks(
-        supabase!,
-        selectedPracticeId!,
-        mode,
-        startsFrom
-      ),
-    enabled: Boolean(
-      supabase && selectedPracticeId && selectedPractice?.verified
-    ),
-    retry: false,
-  });
-  const busyOverlaps = scheduleBusyOverlaps(
-    busyBlocks.data ?? [],
-    draft.days.map((day) => day + 1),
-    draft.timeBlocks ?? [{ start: draft.start, end: draft.end }],
-    mode === "home" ? (draft.homeTravelBuffer ?? 0) : 0
-  );
-  // Advisory only: online hours are kept on time best when batched before
-  // or after clinic hours, in blocks of at least an hour.
-  const batchingHints = scheduleBatchingHints(
+  const {
+    busyBlocks,
+    busyOverlaps,
+    batchingHints,
+    approvalRequired,
+    approvalChecking,
+    scheduleRequest,
+  } = useScheduleAvailability({
+    selectedPracticeId,
+    selectedPractice,
     mode,
-    draft.days.map((day) => day + 1),
-    draft.timeBlocks ?? [{ start: draft.start, end: draft.end }],
-    busyBlocks.data ?? []
-  );
-  // Hospitals and clinics the doctor does not run approve schedule changes;
-  // the doctor's own clinic publishes directly. The backend enforces this.
-  const approval = useQuery({
-    queryKey: ["schedule-approval", selectedPracticeId],
-    queryFn: () =>
-      scheduleChangeRequiresApproval(supabase!, selectedPracticeId!),
-    enabled: Boolean(
-      supabase && selectedPracticeId && selectedPractice?.verified
-    ),
+    startsFrom,
+    draft,
   });
-  const approvalRequired = approval.data === true;
-  // Until this is known, publishing could bypass a facility that approves changes.
-  const approvalChecking = approval.isLoading;
-  const changeRequests = useQuery({
-    queryKey: ["schedule-change-requests", selectedPracticeId],
-    queryFn: () => listMyScheduleChangeRequests(supabase!, selectedPracticeId!),
-    enabled: Boolean(supabase && selectedPracticeId && approvalRequired),
-  });
-  // Newest request for this service: pending, or the latest decision.
-  const scheduleRequest = changeRequests.data?.find(
-    (request) => request.kind === "schedule" && request.service_mode === mode
-  );
   async function withdrawRequest(requestId: string) {
     if (!supabase || inFlight.current) return;
     inFlight.current = true;
@@ -309,15 +180,12 @@ export function useScheduleEditor({
       setBusy(false);
     }
   }
-  // Saved elsewhere while this draft has unsaved edits; merged on publish.
   const remoteChanged =
-    dirty.current &&
-    saved.data?.practice_id === draftPractice.current &&
-    Number(saved.data?.row_version ?? 0) > draftVersion.current;
+    hasNewerSchedule(saved.data, selectedPracticeId, draftVersion) &&
+    pendingEdits;
   const update = (changes: Partial<Schedule>) => {
     setConflict(null);
-    dirty.current = true;
-    setDraft((current) => normalizeDraft({ ...current, ...changes }, mode));
+    updateDraft(changes);
   };
   // Older schedules may predate the derived clinic split; publish it normalized.
   const editorDraft = normalizeDraft(draft, mode);
@@ -398,16 +266,13 @@ export function useScheduleEditor({
   ) {
     const theirs = preferencesToScheduleSettings(latest);
     const { settings, conflicts } = rebaseScheduleSettings(
-      baseSettings.current ?? theirs,
+      baseline ?? theirs,
       mine,
       theirs
     );
-    baseSettings.current = theirs;
-    draftVersion.current = Number(latest.row_version);
-    draftPractice.current = latest.practice_id;
-    dirty.current = true;
-    setDraft(draftFromSettings(settings, mode));
-    if (!conflicts.length) return settings;
+    const version = Number(latest.row_version);
+    replaceDraft(draftFromSettings(settings, mode), theirs, version, "edited");
+    if (!conflicts.length) return { settings, version, baseline: theirs };
     showToast({
       title: "Changed in another app too",
       message: `${scheduleSettingNames(conflicts).join(", ")} also changed elsewhere. Your values are kept; review them and publish again.`,
@@ -441,17 +306,15 @@ export function useScheduleEditor({
     const from = options.effectiveFrom ?? startsFrom;
     let { previewToken, decision } = options;
     let settings: DoctorScheduleSettings | null = scheduleSettings();
-    let version = draftVersion.current;
+    let version = draftVersion;
+    let requestBaseline = baseline;
     try {
       // A newer copy already arrived (live update or focus refetch): merge first.
       const known = saved.data;
-      if (
-        known?.practice_id === selectedPracticeId &&
-        Number(known.row_version) > version
-      ) {
-        settings = rebaseOnto(known, settings);
-        if (!settings) return;
-        version = draftVersion.current;
+      if (hasNewerSchedule(known, selectedPracticeId, version)) {
+        const rebased = rebaseOnto(known, settings);
+        if (!rebased) return;
+        ({ settings, version, baseline: requestBaseline } = rebased);
         previewToken = undefined;
         decision = undefined;
       }
@@ -510,9 +373,9 @@ export function useScheduleEditor({
           if (code === scheduleErrorCodes.changedElsewhere) {
             const latest = (await saved.refetch()).data;
             if (!latest) throw cause;
-            settings = rebaseOnto(latest, settings);
-            if (!settings) return;
-            version = draftVersion.current;
+            const rebased = rebaseOnto(latest, settings);
+            if (!rebased) return;
+            ({ settings, version, baseline: requestBaseline } = rebased);
           } else if (code !== scheduleErrorCodes.newConflict) throw cause;
           // Re-preview: new overlaps reopen the conflict dialog with a fresh token.
           previewToken = undefined;
@@ -521,7 +384,12 @@ export function useScheduleEditor({
       }
       if (submitted) {
         // The request holds these edits; leaving the editor loses nothing.
-        dirty.current = false;
+        replaceDraft(
+          draftFromSettings(settings, mode),
+          requestBaseline,
+          version,
+          "submitted"
+        );
         await queryClient.invalidateQueries({
           queryKey: ["schedule-change-requests"],
         });
@@ -540,7 +408,13 @@ export function useScheduleEditor({
           settings,
           version
         ));
-      applySchedule(result);
+      const resultSettings = preferencesToScheduleSettings(result);
+      replaceDraft(
+        draftFromSettings(resultSettings, mode),
+        resultSettings,
+        Number(result.row_version),
+        "published"
+      );
       setConflict(null);
       await queryClient.invalidateQueries({ queryKey: ["my-doctor-schedule"] });
       await queryClient.invalidateQueries({
@@ -635,11 +509,11 @@ export function useScheduleEditor({
     suggestedTimes,
     offerSuggestion,
     applySuggestion,
-    hasChanges: dirty.current,
+    hasChanges: pendingEdits,
     validate,
     // Null for a first schedule, which has no saved copy to compare with.
-    changes: baseSettings.current
-      ? draftChanges(draftFromSettings(baseSettings.current, mode), editorDraft)
+    changes: baseline
+      ? draftChanges(draftFromSettings(baseline, mode), editorDraft)
       : null,
     summary: draftSummary(editorDraft, mode),
     startsFromLabel:
@@ -669,5 +543,292 @@ export function useScheduleEditor({
       setEffectiveDate(date);
       return persist({ effectiveFrom: date });
     },
+  };
+}
+
+type DraftStatus = "edited" | "submitted" | "published";
+
+type DraftSnapshot = {
+  practiceId: string | null | undefined;
+  mode: ScheduleMode;
+  status: DraftStatus;
+  draft: Schedule;
+  baseline: DoctorScheduleSettings | null;
+  version: number;
+};
+
+function hasNewerSchedule(
+  saved: DoctorSchedulePreferences | null | undefined,
+  practiceId: string | null | undefined,
+  version: number
+): saved is DoctorSchedulePreferences {
+  return Boolean(
+    saved &&
+    saved.practice_id === practiceId &&
+    Number(saved.row_version) > version
+  );
+}
+
+function useScheduleDraft(
+  mode: ScheduleMode,
+  practiceId: string | null | undefined,
+  saved?: DoctorSchedulePreferences | null
+) {
+  const [snapshot, setSnapshot] = useState<DraftSnapshot | null>(null);
+  const matchingDraft =
+    snapshot?.practiceId === practiceId && snapshot?.mode === mode
+      ? snapshot
+      : null;
+  if (snapshot && !matchingDraft) setSnapshot(null);
+
+  const snapshotApplies =
+    matchingDraft &&
+    (matchingDraft.status === "edited" ||
+      !hasNewerSchedule(saved, practiceId, matchingDraft.version));
+  const activeSnapshot = snapshotApplies ? matchingDraft : null;
+  const savedSettings = saved ? preferencesToScheduleSettings(saved) : null;
+  const baseline = activeSnapshot ? activeSnapshot.baseline : savedSettings;
+  const version = activeSnapshot?.version ?? Number(saved?.row_version ?? 0);
+  const draft =
+    activeSnapshot?.draft ??
+    (baseline ? draftFromSettings(baseline, mode) : initialSchedule(mode));
+
+  function replaceDraft(
+    next: Schedule,
+    base: DoctorScheduleSettings | null,
+    nextVersion: number,
+    status: DraftStatus
+  ) {
+    setSnapshot({
+      practiceId,
+      mode,
+      draft: next,
+      baseline: base,
+      version: nextVersion,
+      status,
+    });
+  }
+
+  function updateDraft(changes: Partial<Schedule>) {
+    setSnapshot((current) => {
+      const sameContext =
+        current?.practiceId === practiceId && current?.mode === mode;
+      const previous =
+        sameContext &&
+        (current.status === "edited" ||
+          !hasNewerSchedule(saved, practiceId, current.version))
+          ? current
+          : null;
+      return {
+        practiceId,
+        mode,
+        status: "edited",
+        draft: normalizeDraft(
+          { ...(previous?.draft ?? draft), ...changes },
+          mode
+        ),
+        baseline: previous ? previous.baseline : baseline,
+        version: previous?.version ?? version,
+      };
+    });
+  }
+
+  return {
+    draft,
+    baseline,
+    version,
+    pendingEdits: activeSnapshot?.status === "edited",
+    updateDraft,
+    replaceDraft,
+  };
+}
+
+function useSchedulePractice() {
+  const { profile } = useMobileSession();
+  const doctorId = profile?.doctor?.id;
+  const doctorProfile = useQuery({
+    queryKey: ["my-doctor-profile"],
+    queryFn: () => getMyDoctorProfile(supabase!),
+    enabled: Boolean(supabase),
+  });
+  const zone = doctorProfile.data?.booking_timezone;
+  const practices = useQuery({
+    queryKey: ["my-practices"],
+    queryFn: () => listMyPractices(supabase!),
+    enabled: Boolean(supabase),
+  });
+  const preferredPractice = useQuery({
+    queryKey: selectedPracticeQueryKey(doctorId),
+    queryFn: () => getSelectedPracticeId(doctorId!),
+    enabled: Boolean(doctorId),
+  });
+  const [practiceId, setPracticeId] = useState<string | null>(null);
+  const availablePractices = practices.data as ClinicPractice[] | undefined;
+  const selectedPractice = pickSchedulePractice(
+    availablePractices,
+    practiceId,
+    preferredPractice.data
+  );
+  const selectedPracticeId = selectedPractice?.practice_id ?? null;
+  const associationRequests = useQuery({
+    queryKey: ["my-doctor-facility-requests"],
+    queryFn: () => listMyDoctorFacilityRequests(supabase!),
+    enabled: Boolean(supabase && availablePractices && !selectedPracticeId),
+  });
+  const requests = associationRequests.data as
+    Awaited<ReturnType<typeof listMyDoctorFacilityRequests>> | undefined;
+  const pendingAssociation = requests?.find(
+    (item) => item.status === "pending"
+  );
+  const rejectedAssociation = requests?.find(
+    (item) => item.status === "rejected"
+  );
+
+  return {
+    doctorId,
+    doctorProfile,
+    zone,
+    practices,
+    selectedPracticeId,
+    selectedPractice,
+    associationRequests,
+    pendingAssociation,
+    rejectedAssociation,
+    setPracticeId,
+  };
+}
+
+function pickSchedulePractice(
+  practices: ClinicPractice[] | undefined,
+  localId: string | null,
+  preferredId: string | null | undefined
+) {
+  if (!practices) return undefined;
+  return (
+    practices.find((item) => item.practice_id === localId) ??
+    practices.find((item) => item.practice_id === preferredId) ??
+    practices[0]
+  );
+}
+
+function useScheduleStartDate(
+  selectedPracticeId: string | null,
+  mode: ScheduleMode,
+  zone: string | null | undefined
+) {
+  const dateContext = { practiceId: selectedPracticeId, mode, date: "" };
+  const [effectiveStart, setEffectiveStart] = useState(dateContext);
+  const sameEditor =
+    effectiveStart.practiceId === selectedPracticeId &&
+    effectiveStart.mode === mode;
+  if (!sameEditor) setEffectiveStart(dateContext);
+  const effectiveDate = sameEditor ? effectiveStart.date : "";
+  const setEffectiveDate = (date: string) =>
+    setEffectiveStart({ ...dateContext, date });
+  const today = localDateKey(new Date(), zone || "Asia/Kolkata");
+  const startsFrom =
+    effectiveDate && effectiveDate >= today ? effectiveDate : today;
+
+  return { today, startsFrom, setEffectiveDate };
+}
+
+function scheduleDurationOptions(
+  draft: Schedule,
+  mode: ScheduleMode,
+  saved: DoctorSchedulePreferences | null | undefined
+) {
+  const dailyLimit = mode === "online" ? draft.online : draft.walkIn;
+  const suggestion = suggestConsultationDuration(
+    draft.start,
+    draft.end,
+    dailyLimit,
+    draft.timeBlocks
+  );
+  // Appointment times the suggested duration would create within the hours.
+  const suggestedTimes = suggestion
+    ? (draft.timeBlocks ?? [{ start: draft.start, end: draft.end }]).flatMap(
+        (block) => previewTimeBlock(block.start, block.end, suggestion)
+      )
+    : [];
+  const currentDuration =
+    mode === "online"
+      ? draft.onlineDuration
+      : mode === "home"
+        ? draft.homeDuration
+        : draft.duration;
+  // Offered inline during setup only; a published duration is never recalculated.
+  const offerSuggestion =
+    mode !== "home" &&
+    suggestion !== null &&
+    suggestion !== currentDuration &&
+    !saved?.published_modes?.includes(mode);
+
+  return { dailyLimit, suggestion, suggestedTimes, offerSuggestion };
+}
+
+function useScheduleAvailability({
+  selectedPracticeId,
+  selectedPractice,
+  mode,
+  startsFrom,
+  draft,
+}: {
+  selectedPracticeId: string | null;
+  selectedPractice?: ClinicPractice;
+  mode: ScheduleMode;
+  startsFrom: string;
+  draft: Schedule;
+}) {
+  const verified = Boolean(
+    supabase && selectedPracticeId && selectedPractice?.verified
+  );
+  const workdays = draft.days.map((day) => day + 1);
+  const blocks = draft.timeBlocks ?? [{ start: draft.start, end: draft.end }];
+  const busyBuffer = mode === "home" ? (draft.homeTravelBuffer ?? 0) : 0;
+  const busyBlocks = useQuery({
+    queryKey: ["schedule-busy-blocks", selectedPracticeId, mode, startsFrom],
+    queryFn: () =>
+      listMyScheduleBusyBlocks(
+        supabase!,
+        selectedPracticeId!,
+        mode,
+        startsFrom
+      ),
+    enabled: verified,
+    retry: false,
+  });
+  const rows = busyBlocks.data ?? [];
+  const busyOverlaps = scheduleBusyOverlaps(rows, workdays, blocks, busyBuffer);
+  // Advisory only: online hours are kept on time best when batched before
+  // or after clinic hours, in blocks of at least an hour.
+  const batchingHints = scheduleBatchingHints(mode, workdays, blocks, rows);
+  // Hospitals and clinics the doctor does not run approve schedule changes;
+  // the doctor's own clinic publishes directly. The backend enforces this.
+  const approval = useQuery({
+    queryKey: ["schedule-approval", selectedPracticeId],
+    queryFn: () =>
+      scheduleChangeRequiresApproval(supabase!, selectedPracticeId!),
+    enabled: verified,
+  });
+  const approvalRequired = approval.data === true;
+  // Until this is known, publishing could bypass a facility that approves changes.
+  const approvalChecking = approval.isLoading;
+  const changeRequests = useQuery({
+    queryKey: ["schedule-change-requests", selectedPracticeId],
+    queryFn: () => listMyScheduleChangeRequests(supabase!, selectedPracticeId!),
+    enabled: Boolean(supabase && selectedPracticeId && approvalRequired),
+  });
+  // Newest request for this service: pending, or the latest decision.
+  const scheduleRequest = changeRequests.data?.find(
+    (request) => request.kind === "schedule" && request.service_mode === mode
+  );
+
+  return {
+    busyBlocks,
+    busyOverlaps,
+    batchingHints,
+    approvalRequired,
+    approvalChecking,
+    scheduleRequest,
   };
 }

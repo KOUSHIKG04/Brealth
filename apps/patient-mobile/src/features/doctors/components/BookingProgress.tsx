@@ -66,7 +66,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     zIndex: 100,
-    elevation: 20,
     alignItems: "center",
     justifyContent: "center",
     gap: 24,

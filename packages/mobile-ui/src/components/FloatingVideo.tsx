@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Animated, PanResponder, StyleSheet } from "react-native";
 import { clampCallPreview } from "../utils/callPreview";
 
@@ -13,9 +13,9 @@ export function FloatingVideo({
   height: number;
   frame: { width: number; height: number };
 }) {
-  const position = useRef(new Animated.ValueXY({ x: 8, y: 8 })).current;
+  const [position] = useState(() => new Animated.ValueXY({ x: 8, y: 8 }));
   const current = useRef({ x: 8, y: 8 });
-  const origin = useRef(current.current);
+  const origin = useRef({ x: 8, y: 8 });
   const initialized = useRef(false);
   const bounds = useRef({
     ...frame,
@@ -23,7 +23,12 @@ export function FloatingVideo({
     previewHeight: height,
   });
   useEffect(() => {
-    bounds.current = { width: frame.width, height: frame.height, previewWidth: width, previewHeight: height };
+    bounds.current = {
+      width: frame.width,
+      height: frame.height,
+      previewWidth: width,
+      previewHeight: height,
+    };
     if (!frame.width || !frame.height) return;
     const next = initialized.current
       ? current.current
@@ -85,10 +90,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: "hidden",
     backgroundColor: "#173B4A",
-    elevation: 5,
-    shadowColor: "#000000",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
+    boxShadow: "0px 3px 8px rgba(0, 0, 0, 0.18)",
   },
 });

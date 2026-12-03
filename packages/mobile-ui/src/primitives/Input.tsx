@@ -27,6 +27,15 @@ export function Input({
 }: InputProps) {
   const theme = useMobileTheme();
   const readable = useReadableTypography();
+  const outlined = variant === "outlined";
+  const outlinedStyle = outlined && [
+    styles.input,
+    {
+      backgroundColor: theme.surface,
+      color: theme.text,
+      borderColor: theme.border,
+    },
+  ];
   const input = (
     <AppTextInput
       {...props}
@@ -35,21 +44,13 @@ export function Input({
       accessibilityState={{ ...accessibilityState, disabled }}
       editable={!disabled && editable}
       placeholderTextColor={
-        placeholderTextColor ??
-        (variant === "outlined" ? theme.placeholder : undefined)
+        placeholderTextColor ?? (outlined ? theme.placeholder : undefined)
       }
       style={[
-        variant === "outlined" ? styles.input : undefined,
-        variant === "outlined"
-          ? {
-              backgroundColor: theme.surface,
-              color: theme.text,
-              borderColor: theme.border,
-            }
-          : undefined,
+        outlinedStyle,
         disabled ? styles.inputDisabled : undefined,
         style,
-        readable && variant === "outlined" && { minHeight: 52 },
+        readable && outlined && { minHeight: 52 },
         prefix ? styles.prefixedInput : undefined,
         error || invalid ? styles.inputError : undefined,
       ]}
@@ -72,26 +73,45 @@ export function Input({
   ) : (
     input
   );
-  if (variant === "unstyled" && !label && !error) return control;
+  if (!outlined && !label && !error) return control;
   return (
     <View style={[styles.container, containerStyle]}>
-      {label ? (
-        <Text
-          variant="label"
-          style={[styles.label, { color: theme.text }, labelStyle]}
-        >
-          {label}
-        </Text>
-      ) : null}
-
+      <InputLabel label={label} style={labelStyle} color={theme.text} />
       {control}
-
-      {error ? (
-        <Text variant="caption" style={[styles.error, errorStyle]}>
-          {error}
-        </Text>
-      ) : null}
+      <InputError error={error} style={errorStyle} />
     </View>
+  );
+}
+
+function InputLabel({
+  label,
+  style,
+  color,
+}: {
+  label: InputProps["label"];
+  style: InputProps["labelStyle"];
+  color: string;
+}) {
+  if (!label) return null;
+  return (
+    <Text variant="label" style={[styles.label, { color }, style]}>
+      {label}
+    </Text>
+  );
+}
+
+function InputError({
+  error,
+  style,
+}: {
+  error: InputProps["error"];
+  style: InputProps["errorStyle"];
+}) {
+  if (!error) return null;
+  return (
+    <Text variant="caption" style={[styles.error, style]}>
+      {error}
+    </Text>
   );
 }
 

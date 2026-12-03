@@ -44,6 +44,13 @@ export function DevPasswordForm({
     }
   }
 
+  const signingUp = mode === "signup";
+  const description = confirmationNeeded
+    ? "Check your email for a confirmation link, then sign in."
+    : devPasswordText[mode].description;
+  const formError = configurationError ?? error;
+  const canSubmit = email.trim() && password && (!signingUp || confirmPassword);
+
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <Text
@@ -54,11 +61,7 @@ export function DevPasswordForm({
         {title}
       </Text>
       <Text variant="body" style={[styles.description, { color: theme.text }]}>
-        {confirmationNeeded
-          ? "Check your email for a confirmation link, then sign in."
-          : mode === "signup"
-            ? "Create a development account on the disposable Supabase project."
-            : "Development test login. Use a fixture account from the disposable Supabase project."}
+        {description}
       </Text>
       {confirmationNeeded ? (
         <Button
@@ -84,12 +87,12 @@ export function DevPasswordForm({
           <Input
             label="Password"
             secureTextEntry
-            autoComplete={mode === "signup" ? "new-password" : "password"}
+            autoComplete={devPasswordText[mode].autoComplete}
             value={password}
             onChangeText={setPassword}
             editable={!busy}
           />
-          {mode === "signup" ? (
+          {signingUp ? (
             <Input
               label="Confirm password"
               secureTextEntry
@@ -99,33 +102,21 @@ export function DevPasswordForm({
               editable={!busy}
             />
           ) : null}
-          {configurationError || error ? (
+          {formError ? (
             <Text variant="body" accessibilityRole="alert" style={styles.error}>
-              {configurationError ?? error}
+              {formError}
             </Text>
           ) : null}
           <Button
             loading={busy}
-            label={
-              mode === "signup" ? "Create account" : "Sign in to test account"
-            }
-            disabled={
-              busy ||
-              !email.trim() ||
-              !password ||
-              !!configurationError ||
-              (mode === "signup" && !confirmPassword)
-            }
+            label={devPasswordText[mode].submit}
+            disabled={busy || !canSubmit || !!configurationError}
             onPress={() => void submit()}
           />
           {onSignUp ? (
             <Button
               variant="ghost"
-              label={
-                mode === "signup"
-                  ? "Already have an account? Sign in"
-                  : "Create a test account"
-              }
+              label={devPasswordText[mode].switchMode}
               disabled={busy}
               onPress={() => {
                 setMode(mode === "signin" ? "signup" : "signin");
@@ -138,6 +129,23 @@ export function DevPasswordForm({
     </View>
   );
 }
+
+const devPasswordText = {
+  signin: {
+    description:
+      "Development test login. Use a fixture account from the disposable Supabase project.",
+    autoComplete: "password",
+    submit: "Sign in to test account",
+    switchMode: "Create a test account",
+  },
+  signup: {
+    description:
+      "Create a development account on the disposable Supabase project.",
+    autoComplete: "new-password",
+    submit: "Create account",
+    switchMode: "Already have an account? Sign in",
+  },
+} as const;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "center", gap: 20, padding: 24 },

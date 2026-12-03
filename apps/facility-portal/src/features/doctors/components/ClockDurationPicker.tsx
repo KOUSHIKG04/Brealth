@@ -91,9 +91,16 @@ export function ClockDurationPicker({
                 ((event.clientY - rect.top) * size) / rect.height
               );
             }}
-            onPointerUp={(event) =>
-              event.currentTarget.releasePointerCapture(event.pointerId)
-            }
+            onPointerUp={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
+            onPointerCancel={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
+            }}
             onKeyDown={(event) => {
               if (
                 ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"].includes(

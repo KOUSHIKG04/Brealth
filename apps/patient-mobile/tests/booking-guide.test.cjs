@@ -14,6 +14,8 @@ function guide({ canGoBack = true } = {}) {
     exports = {};
   const jsx = (type, props) => ({ type, props: props ?? {} });
   const react = {
+    memo: (component) => component,
+    useMemo: (callback) => callback(),
     useState: () => [
       step,
       (next) => {

@@ -17,12 +17,19 @@ function doctorResults(consultationType) {
     null,
     false,
     "",
-    50,
-    [{ practice_id: "old-first-page" }, { practice_id: "old-second-page" }],
+    {
+      searchKey: JSON.stringify(["Fever", consultationType]),
+      offset: 50,
+      previousRows: [
+        { practice_id: "old-first-page" },
+        { practice_id: "old-second-page" },
+      ],
+    },
   ];
   let cursor = 0;
   const requests = [];
   const firstPage = [{ practice_id: "fresh-first-page" }];
+  const cache = new Map();
   const mocks = {
     react: {
       useState(initial) {
@@ -47,7 +54,9 @@ function doctorResults(consultationType) {
       useQueryClient: () => ({
         fetchQuery: async (options) => {
           requests.push(options.queryKey);
-          return options.queryFn();
+          const result = await options.queryFn();
+          cache.set(JSON.stringify(options.queryKey), result);
+          return result;
         },
       }),
       useQuery: ({ queryKey }) => ({
@@ -55,7 +64,7 @@ function doctorResults(consultationType) {
           requests.push([queryKey[0], options.throwOnError]);
           return { data: [] };
         },
-        data: [],
+        data: cache.get(JSON.stringify(queryKey)),
         isError: false,
       }),
     },

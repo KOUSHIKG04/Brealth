@@ -177,7 +177,7 @@ export function useLiveConsultationCall({
         });
     } finally {
       lock.current = false;
-      if (mounted.current) setDeviceBusy(false);
+      setDeviceBusy(false);
     }
   }
   async function flip() {
@@ -234,7 +234,7 @@ export function useLiveConsultationCall({
       throw cause;
     } finally {
       sendLock.current = false;
-      if (mounted.current) setSending(false);
+      setSending(false);
     }
   }
 

@@ -120,19 +120,7 @@ export function Toasts({
     toastTokens.maxWidth,
     width - insets.left - insets.right - 32
   );
-  const leftAligned =
-    align === "left" ||
-    (align === "start" && !I18nManager.isRTL) ||
-    (align === "end" && I18nManager.isRTL);
-  const rightAligned =
-    align === "right" ||
-    (align === "end" && !I18nManager.isRTL) ||
-    (align === "start" && I18nManager.isRTL);
-  const left = leftAligned
-    ? insets.left + 16
-    : rightAligned
-      ? width - insets.right - 16 - cardWidth
-      : (width - cardWidth) / 2;
+  const left = toastLeftOffset(align, insets, width, cardWidth);
   const pause = useCallback(
     (reason: string, active: boolean) => {
       if (!mounted.current) return;
@@ -212,12 +200,11 @@ export function Toasts({
   }, [snapshot, store]);
 
   useEffect(() => {
+    const visibleIds = new Set(snapshot.notes.map((note) => note.id));
     setCards((current) => [
       ...snapshot.notes.map((note) => ({ note, exiting: false })),
       ...current
-        .filter(
-          (card) => !snapshot.notes.some((note) => note.id === card.note.id)
-        )
+        .filter((card) => !visibleIds.has(card.note.id))
         .map((card) => ({ ...card, exiting: true })),
     ]);
     if (!snapshot.notes.length) {
@@ -331,38 +318,30 @@ export function Toasts({
           ))}
         </View>
       </ScrollView>
-      {snapshot.notes.length > 1 ? (
-        <Pressable
-          testID="toast-expand"
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          onPress={toggle}
-          style={({ pressed }) => [
-            styles.expand,
-            {
-              backgroundColor: palette.background,
-              opacity: pressed ? 0.75 : 1,
-            },
-          ]}
-        >
-          <Text
-            variant="inherit"
-            style={[
-              styles.expandLabel,
-              {
-                color:
-                  colorScheme === "dark" ? palette.text : theme.primaryText,
-              },
-            ]}
-          >
-            {expanded
-              ? "Collapse notifications"
-              : `Show all ${snapshot.notes.length} notifications`}
-          </Text>
-        </Pressable>
-      ) : null}
+      <ToastStackToggle
+        snapshot={snapshot}
+        expanded={expanded}
+        toggle={toggle}
+        palette={palette}
+        colorScheme={colorScheme}
+        theme={theme}
+      />
     </View>
   );
+}
+
+function toastLeftOffset(
+  align: string,
+  insets: Pick<ReturnType<typeof useSafeAreaInsets>, "left" | "right">,
+  width: number,
+  cardWidth: number
+) {
+  const leftEdge = I18nManager.isRTL ? "end" : "start";
+  const rightEdge = I18nManager.isRTL ? "start" : "end";
+  if (align === "left" || align === leftEdge) return insets.left + 16;
+  if (align === "right" || align === rightEdge)
+    return width - insets.right - 16 - cardWidth;
+  return (width - cardWidth) / 2;
 }
 
 export function useToast() {
@@ -401,7 +380,7 @@ export function useToastFeedback({
 }
 
 const styles = StyleSheet.create({
-  overlay: { position: "absolute", zIndex: 1000, elevation: 12 },
+  overlay: { position: "absolute", zIndex: 1000 },
   expand: {
     minHeight: 44,
     alignSelf: "center",
@@ -416,3 +395,70 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 });
+
+function ToastStackToggle({
+  snapshot,
+  expanded,
+  toggle,
+  palette,
+  colorScheme,
+  theme,
+}: {
+  snapshot: { notes: Note[]; paused: boolean };
+  expanded: boolean;
+  toggle: () => void;
+  palette:
+    | {
+        readonly background: "#FFFFFF";
+        readonly text: "#0C2434";
+        readonly muted: "#465B64";
+        readonly error: "#B4232C";
+        readonly errorSoft: "#FDECEE";
+        readonly warning: "#825000";
+        readonly warningSoft: "#FFF3D6";
+        readonly track: "#E5EFEE";
+      }
+    | {
+        readonly accent: "#84DAD0";
+        readonly background: "#142B32";
+        readonly text: "#F1F8F8";
+        readonly muted: "#BED0D4";
+        readonly error: "#FFADB4";
+        readonly errorSoft: "#482A32";
+        readonly warning: "#F3CB7C";
+        readonly warningSoft: "#443A25";
+        readonly track: "#385158";
+      };
+  colorScheme: "light" | "dark";
+  theme: ReturnType<typeof useMobileTheme>;
+}) {
+  return snapshot.notes.length > 1 ? (
+    <Pressable
+      testID="toast-expand"
+      accessibilityRole="button"
+      accessibilityState={{ expanded }}
+      onPress={toggle}
+      style={({ pressed }) => [
+        styles.expand,
+        {
+          backgroundColor: palette.background,
+          opacity: pressed ? 0.75 : 1,
+        },
+      ]}
+    >
+      <Text
+        variant="inherit"
+        style={[
+          styles.expandLabel,
+          {
+            color: colorScheme === "dark" ? palette.text : theme.primaryText,
+          },
+        ]}
+      >
+        {expanded
+          ? "Collapse notifications"
+          : `Show all ${snapshot.notes.length} notifications`}
+      </Text>
+    </Pressable>
+  ) : null;
+}

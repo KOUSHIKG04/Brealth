@@ -4,6 +4,7 @@ import { Calendar } from "lucide-react-native";
 import { Dropdown, FadedScrollView } from "@startup/mobile-ui";
 import { Heading, Label } from "./DoctorScreen";
 import { palette, ui } from "./theme";
+import { localDateKey } from "@startup/contracts";
 
 export function DatePicker({
   value,
@@ -20,12 +21,7 @@ export function DatePicker({
   minDate?: string;
   label?: string;
 }) {
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(new Date(), timeZone);
   const firstDay = minDate ?? today;
   const [selectedMonth, setMonth] = useState(
     () => value.slice(0, 7) || today.slice(0, 7)

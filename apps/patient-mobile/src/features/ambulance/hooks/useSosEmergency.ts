@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import * as Location from "expo-location";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -25,6 +25,8 @@ import {
 } from "../utils/sosConstants";
 
 type Point = { latitude: number; longitude: number };
+
+const activeStatuses = new Set<string>(sosActiveStatuses);
 
 async function currentPoint(): Promise<Point> {
   const permission = await Location.requestForegroundPermissionsAsync();
@@ -61,6 +63,7 @@ export function useSosEmergency({ onClose }: SosEmergencyScreenProps) {
   const [cancelOpen, setCancelOpen] = useState(false);
   const abandoned = useRef(false);
   const started = useRef(false);
+  const resumedLocation = useRef<Promise<Point> | null>(null);
 
   const bookings = useQuery({
     queryKey: ["my-ambulance-bookings"],
@@ -69,8 +72,7 @@ export function useSosEmergency({ onClose }: SosEmergencyScreenProps) {
   });
   const active = bookings.data?.find(
     (booking) =>
-      booking.booking_type === "sos" &&
-      (sosActiveStatuses as readonly string[]).includes(booking.status)
+      booking.booking_type === "sos" && activeStatuses.has(booking.status)
   );
   const sent = bookingId
     ? bookings.data?.find((booking) => booking.id === bookingId)
@@ -87,6 +89,12 @@ export function useSosEmergency({ onClose }: SosEmergencyScreenProps) {
         summary: sosDefaultSummary,
         idempotencyKey: Crypto.randomUUID(),
       }),
+    onSuccess: async (id) => {
+      if (!abandoned.current) setBookingId(id);
+      await queryClient.invalidateQueries({
+        queryKey: ["my-ambulance-bookings"],
+      });
+    },
   });
 
   async function start() {
@@ -95,55 +103,72 @@ export function useSosEmergency({ onClose }: SosEmergencyScreenProps) {
     try {
       if (!sosDispatchEnabled || !supabase || !profile?.patient_id)
         throw new Error("dispatch-unavailable");
-      const point = await currentPoint();
       if (abandoned.current) return;
-      setPickup(point);
-      setPhase("sending");
-      const id = await request.mutateAsync(point);
-      setBookingId(id);
-      await queryClient.invalidateQueries({
-        queryKey: ["my-ambulance-bookings"],
-      });
-      setPhase("live");
+      const point = await currentPoint();
+      if (!abandoned.current) {
+        setPickup(point);
+        setPhase("sending");
+        await request.mutateAsync(point);
+        if (!abandoned.current) setPhase("live");
+      }
     } catch (cause) {
       if (abandoned.current) return;
       // Another SOS is already running: show it instead of failing.
       const refreshed = await bookings.refetch();
-      if (
-        refreshed.data?.some(
-          (item) =>
-            item.booking_type === "sos" &&
-            (sosActiveStatuses as readonly string[]).includes(item.status)
-        )
-      ) {
-        setPhase("live");
-        return;
+      if (!abandoned.current) {
+        if (
+          refreshed.data?.some(
+            (item) =>
+              item.booking_type === "sos" && activeStatuses.has(item.status)
+          )
+        ) {
+          setPhase("live");
+        } else {
+          setFailure(
+            cause instanceof Error && cause.message === "location-permission"
+              ? "Location access is off. Allow it in settings, or call 108 or 112 now."
+              : cause instanceof Error &&
+                  cause.message === "dispatch-unavailable"
+                ? "In-app ambulance dispatch is unavailable. Call 108 or 112 now."
+                : userErrorMessage(
+                    cause,
+                    "We couldn’t send your SOS. Call 108 or 112 now."
+                  )
+          );
+          setPhase("failed");
+        }
       }
-      setFailure(
-        cause instanceof Error && cause.message === "location-permission"
-          ? "Location access is off. Allow it in settings, or call 108 or 112 now."
-          : cause instanceof Error && cause.message === "dispatch-unavailable"
-            ? "In-app ambulance dispatch is unavailable. Call 108 or 112 now."
-            : userErrorMessage(
-                cause,
-                "We couldn’t send your SOS. Call 108 or 112 now."
-              )
-      );
-      setPhase("failed");
     }
   }
 
-  // Open straight onto a running SOS; otherwise start one automatically.
+  const openCurrentSos = useEffectEvent(() => {
+    if (!started.current) {
+      started.current = true;
+      if (active) {
+        setPhase("live");
+        resumedLocation.current = currentPoint();
+      } else {
+        void start();
+      }
+    }
+    return resumedLocation.current;
+  });
+
   useEffect(() => {
-    if (started.current || bookings.isLoading) return;
-    started.current = true;
-    if (active) {
-      setPhase("live");
-      void currentPoint()
-        .then(setPickup)
-        .catch(() => undefined);
-    } else void start();
-    // Runs once, after the first bookings load; start reads the latest state.
+    if (bookings.isLoading) return;
+    const location = openCurrentSos();
+    if (!location) return;
+
+    let ignore = false;
+    void location
+      .then((point) => {
+        if (!ignore && !abandoned.current) setPickup(point);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      ignore = true;
+    };
   }, [bookings.isLoading]);
 
   const searching = active?.status === "searching";

@@ -1,7 +1,7 @@
 import { StatusBar } from "expo-status-bar";
 import { Button } from "@startup/mobile-ui";
 import { Input } from "@startup/mobile-ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   ImageBackground,
@@ -59,7 +59,13 @@ export default function AddressDetailsScreen() {
   const chosen = useLocationDraft((state) => state.chosen);
   const clearChosen = useLocationDraft((state) => state.clear);
   const chosenForForm = chosen?.addressId === (id ?? null) ? chosen : null;
-  const [initializedId, setInitializedId] = useState<string | null>(null);
+  const savedContact = useRef<{
+    id: string;
+    instructions: string;
+    useAccountDetails: boolean;
+    receiverName: string;
+    receiverPhone: string;
+  } | null>(null);
   const [label, setLabel] = useState("");
   const [building, setBuilding] = useState("");
   const [street, setStreet] = useState(() => first(params.street) || "");
@@ -67,15 +73,17 @@ export default function AddressDetailsScreen() {
   const [city, setCity] = useState(() => first(params.city) || "");
   const [state, setState] = useState(() => first(params.state) || "");
   const [pincode, setPincode] = useState(() => first(params.pincode) || "");
-  const [instructions, setInstructions] = useState("");
-  const [useAccountDetails, setUseAccountDetails] = useState(true);
-  const [receiverName, setReceiverName] = useState("");
-  const [receiverPhone, setReceiverPhone] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!existing || initializedId === existing.id) return;
-    setInitializedId(existing.id);
+    if (!existing || savedContact.current?.id === existing.id) return;
+    savedContact.current = {
+      id: existing.id,
+      instructions: existing.instructions?.trim() ?? "",
+      useAccountDetails: existing.use_account_details,
+      receiverName: existing.receiver_name?.trim() ?? "",
+      receiverPhone: existing.receiver_phone?.trim() ?? "",
+    };
     setLabel(existing.label);
     setBuilding(existing.building || "");
     setStreet(chosenForForm?.street || existing.street || "");
@@ -83,13 +91,8 @@ export default function AddressDetailsScreen() {
     setCity(chosenForForm?.city || existing.city || "");
     setState(chosenForForm?.state || existing.state || "");
     setPincode(chosenForForm?.pincode || existing.pincode || "");
-    setInstructions(existing.instructions || "");
-    setUseAccountDetails(existing.use_account_details);
-    setReceiverName(existing.receiver_name || "");
-    setReceiverPhone(existing.receiver_phone || "");
   }, [
     existing,
-    initializedId,
     chosenForForm?.street,
     chosenForForm?.locality,
     chosenForForm?.city,
@@ -106,25 +109,19 @@ export default function AddressDetailsScreen() {
     setPincode(chosenForForm.pincode);
   }, [chosenForForm]);
 
-  const mapPoint =
-    chosenForForm ??
-    (existing?.latitude !== null &&
-    existing?.latitude !== undefined &&
-    existing?.longitude !== null &&
-    existing?.longitude !== undefined
-      ? { latitude: existing.latitude, longitude: existing.longitude }
-      : null);
+  const mapPoint = chosenForForm ?? savedCoordinates(existing);
   const addressLabel = label.trim();
 
   async function save() {
     if (!supabase) return;
-    if (
-      !building.trim() ||
-      !addressLabel ||
-      !locality.trim() ||
-      !city.trim() ||
-      !state.trim()
-    ) {
+    const requiredFields = [
+      building.trim(),
+      addressLabel,
+      locality.trim(),
+      city.trim(),
+      state.trim(),
+    ];
+    if (!requiredFields.every(Boolean)) {
       showToast({
         title: "Complete the address",
         message:
@@ -162,10 +159,16 @@ export default function AddressDetailsScreen() {
         pincode: pincode.trim() || undefined,
         latitude: mapPoint.latitude,
         longitude: mapPoint.longitude,
-        instructions: instructions.trim(),
-        use_account_details: useAccountDetails,
-        receiver_name: useAccountDetails ? undefined : receiverName.trim(),
-        receiver_phone: useAccountDetails ? undefined : receiverPhone.trim(),
+        instructions: savedContact.current?.instructions ?? "",
+        use_account_details: savedContact.current?.useAccountDetails ?? true,
+        receiver_name:
+          savedContact.current?.useAccountDetails === false
+            ? savedContact.current.receiverName
+            : undefined,
+        receiver_phone:
+          savedContact.current?.useAccountDetails === false
+            ? savedContact.current.receiverPhone
+            : undefined,
       };
       const savedId = await saveMyDoctorLocation(supabase, value, id);
       if (!id) await selectMyDoctorLocation(supabase, savedId);
@@ -187,6 +190,7 @@ export default function AddressDetailsScreen() {
     }
   }
 
+  const saveDisabled = busy || !mapPoint;
   return (
     <View style={styles.screen}>
       <StatusBar style="light" />
@@ -213,128 +217,24 @@ export default function AddressDetailsScreen() {
                 address.
               </Text>
             ) : null}
-            <View style={styles.card}>
-              <Input
-                variant="unstyled"
-                accessibilityLabel="Building or floor"
-                label="Building / Floor *"
-                labelStyle={styles.fieldLabel}
-                placeholderTextColor="#9CA3AF"
-                placeholder="Enter building and floor"
-                value={building}
-                onChangeText={setBuilding}
-                style={styles.input}
-              />
-              <Input
-                variant="unstyled"
-                accessibilityLabel="Street"
-                label="Street"
-                labelStyle={styles.fieldLabel}
-                placeholderTextColor="#9CA3AF"
-                placeholder="Enter street name"
-                value={street}
-                onChangeText={setStreet}
-                style={styles.input}
-              />
-              <View style={styles.localityRow}>
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="Area or locality"
-                  label="Area / Locality *"
-                  labelStyle={styles.fieldLabel}
-                  placeholderTextColor="#9CA3AF"
-                  placeholder="Enter area or locality"
-                  value={locality}
-                  onChangeText={setLocality}
-                  containerStyle={styles.localityInput}
-                  style={styles.input}
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Change map location"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/pick-location",
-                      params: {
-                        from: "address",
-                        id: id ?? "",
-                        latitude: mapPoint ? String(mapPoint.latitude) : "",
-                        longitude: mapPoint ? String(mapPoint.longitude) : "",
-                      },
-                    })
-                  }
-                  style={styles.change}
-                >
-                  <ImageBackground
-                    source={require("../../../assets/figma/address-map.png")}
-                    style={styles.changeMap}
-                    imageStyle={styles.changeMapImage}
-                    resizeMode="cover"
-                  >
-                    <View style={styles.changeContent}>
-                      <MapPin size={18} color={colors.doctor.primary} />
-                      <Text variant="labelSmall" style={styles.changeText}>
-                        Change
-                      </Text>
-                    </View>
-                  </ImageBackground>
-                </Pressable>
-              </View>
-              <View style={styles.split}>
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="City"
-                  label="City *"
-                  labelStyle={styles.fieldLabel}
-                  placeholderTextColor="#9CA3AF"
-                  placeholder="Enter city"
-                  value={city}
-                  onChangeText={setCity}
-                  containerStyle={styles.half}
-                  style={styles.input}
-                />
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="State"
-                  label="State *"
-                  labelStyle={styles.fieldLabel}
-                  placeholderTextColor="#9CA3AF"
-                  placeholder="Enter state"
-                  value={state}
-                  onChangeText={setState}
-                  containerStyle={styles.half}
-                  style={styles.input}
-                />
-              </View>
-              <View style={styles.split}>
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="Pincode"
-                  label="Pincode"
-                  labelStyle={styles.fieldLabel}
-                  placeholderTextColor="#9CA3AF"
-                  placeholder="Six-digit pincode"
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  value={pincode}
-                  onChangeText={setPincode}
-                  containerStyle={styles.half}
-                  style={styles.input}
-                />
-                <Input
-                  variant="unstyled"
-                  accessibilityLabel="Save address as"
-                  label="Save address as *"
-                  labelStyle={styles.fieldLabel}
-                  placeholderTextColor="#9CA3AF"
-                  placeholder="e.g. Home"
-                  value={label}
-                  onChangeText={setLabel}
-                  containerStyle={styles.half}
-                  style={styles.input}
-                />
-              </View>
-            </View>
+            <AddressFields
+              building={building}
+              setBuilding={setBuilding}
+              street={street}
+              setStreet={setStreet}
+              locality={locality}
+              setLocality={setLocality}
+              city={city}
+              setCity={setCity}
+              state={state}
+              setState={setState}
+              pincode={pincode}
+              setPincode={setPincode}
+              label={label}
+              setLabel={setLabel}
+              id={id}
+              mapPoint={mapPoint}
+            />
             <Button
               loading={busy}
               label="Save Address"
@@ -342,10 +242,10 @@ export default function AddressDetailsScreen() {
               labelStyle={styles.saveText}
               accessibilityRole="button"
               accessibilityLabel="Save address"
-              accessibilityState={{ disabled: busy || !mapPoint }}
-              disabled={busy || !mapPoint}
+              accessibilityState={{ disabled: saveDisabled }}
+              disabled={saveDisabled}
               onPress={() => void save()}
-              style={[styles.save, (busy || !mapPoint) && styles.saveDisabled]}
+              style={[styles.save, saveDisabled && styles.saveDisabled]}
             >
               <Text variant="cardHeading" style={styles.saveText}>
                 {busy ? "Saving address…" : "Save Address"}
@@ -354,6 +254,172 @@ export default function AddressDetailsScreen() {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+    </View>
+  );
+}
+
+function savedCoordinates(location: SavedDoctorLocation | undefined) {
+  if (location?.latitude == null || location.longitude == null) return null;
+  return { latitude: location.latitude, longitude: location.longitude };
+}
+
+function AddressFields({
+  building,
+  setBuilding,
+  street,
+  setStreet,
+  locality,
+  setLocality,
+  city,
+  setCity,
+  state,
+  setState,
+  pincode,
+  setPincode,
+  label,
+  setLabel,
+  id,
+  mapPoint,
+}: {
+  building: string;
+  setBuilding: (value: string) => void;
+  street: string;
+  setStreet: (value: string) => void;
+  locality: string;
+  setLocality: (value: string) => void;
+  city: string;
+  setCity: (value: string) => void;
+  state: string;
+  setState: (value: string) => void;
+  pincode: string;
+  setPincode: (value: string) => void;
+  label: string;
+  setLabel: (value: string) => void;
+  id: string | undefined;
+  mapPoint: { latitude: number; longitude: number } | null;
+}) {
+  return (
+    <View style={styles.card}>
+      <Input
+        variant="unstyled"
+        accessibilityLabel="Building or floor"
+        label="Building / Floor *"
+        labelStyle={styles.fieldLabel}
+        placeholderTextColor="#9CA3AF"
+        placeholder="Enter building and floor"
+        value={building}
+        onChangeText={setBuilding}
+        style={styles.input}
+      />
+      <Input
+        variant="unstyled"
+        accessibilityLabel="Street"
+        label="Street"
+        labelStyle={styles.fieldLabel}
+        placeholderTextColor="#9CA3AF"
+        placeholder="Enter street name"
+        value={street}
+        onChangeText={setStreet}
+        style={styles.input}
+      />
+      <View style={styles.localityRow}>
+        <Input
+          variant="unstyled"
+          accessibilityLabel="Area or locality"
+          label="Area / Locality *"
+          labelStyle={styles.fieldLabel}
+          placeholderTextColor="#9CA3AF"
+          placeholder="Enter area or locality"
+          value={locality}
+          onChangeText={setLocality}
+          containerStyle={styles.localityInput}
+          style={styles.input}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Change map location"
+          onPress={() =>
+            router.push({
+              pathname: "/pick-location",
+              params: {
+                from: "address",
+                id: id ?? "",
+                latitude: mapPoint ? String(mapPoint.latitude) : "",
+                longitude: mapPoint ? String(mapPoint.longitude) : "",
+              },
+            })
+          }
+          style={styles.change}
+        >
+          <ImageBackground
+            source={require("../../../assets/figma/address-map.png")}
+            style={styles.changeMap}
+            imageStyle={styles.changeMapImage}
+            resizeMode="cover"
+          >
+            <View style={styles.changeContent}>
+              <MapPin size={18} color={colors.doctor.primary} />
+              <Text variant="labelSmall" style={styles.changeText}>
+                Change
+              </Text>
+            </View>
+          </ImageBackground>
+        </Pressable>
+      </View>
+      <View style={styles.split}>
+        <Input
+          variant="unstyled"
+          accessibilityLabel="City"
+          label="City *"
+          labelStyle={styles.fieldLabel}
+          placeholderTextColor="#9CA3AF"
+          placeholder="Enter city"
+          value={city}
+          onChangeText={setCity}
+          containerStyle={styles.half}
+          style={styles.input}
+        />
+        <Input
+          variant="unstyled"
+          accessibilityLabel="State"
+          label="State *"
+          labelStyle={styles.fieldLabel}
+          placeholderTextColor="#9CA3AF"
+          placeholder="Enter state"
+          value={state}
+          onChangeText={setState}
+          containerStyle={styles.half}
+          style={styles.input}
+        />
+      </View>
+      <View style={styles.split}>
+        <Input
+          variant="unstyled"
+          accessibilityLabel="Pincode"
+          label="Pincode"
+          labelStyle={styles.fieldLabel}
+          placeholderTextColor="#9CA3AF"
+          placeholder="Six-digit pincode"
+          keyboardType="number-pad"
+          maxLength={6}
+          value={pincode}
+          onChangeText={setPincode}
+          containerStyle={styles.half}
+          style={styles.input}
+        />
+        <Input
+          variant="unstyled"
+          accessibilityLabel="Save address as"
+          label="Save address as *"
+          labelStyle={styles.fieldLabel}
+          placeholderTextColor="#9CA3AF"
+          placeholder="e.g. Home"
+          value={label}
+          onChangeText={setLabel}
+          containerStyle={styles.half}
+          style={styles.input}
+        />
+      </View>
     </View>
   );
 }

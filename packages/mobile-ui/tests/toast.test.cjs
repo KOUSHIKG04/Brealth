@@ -204,6 +204,8 @@ function componentHarness() {
       useRef: (value) => ({ current: value }),
       useMemo: (fn) => fn(),
       useEffect() {},
+      useLayoutEffect: (fn) => fn(),
+      useState: (initialize) => [initialize(), () => {}],
       useCallback: (fn) => fn,
       createContext: (value) => ({ value, Provider: "Provider" }),
       useContext: (value) => value.value,

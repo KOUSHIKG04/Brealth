@@ -121,7 +121,7 @@ export function ScheduleConflictDialog({
             {affected.map((booking) => (
               <p key={booking.id} className="text-sm">
                 {booking.patient_name} · {booking.booking_code} ·{" "}
-                {new Date(booking.starts_at).toLocaleString(undefined, {
+                {new Date(booking.starts_at).toLocaleString("en-IN", {
                   timeZone: booking.timezone,
                 })}{" "}
                 ({booking.timezone})
@@ -169,92 +169,163 @@ export function ScheduleConflictDialog({
           service loses all its hours, a notice will stay in Manage Schedule
           until you set new hours.
         </p>
-        <div className="flex flex-col gap-2">
+        <FacilityScheduleConflictActions
+          pending={pending}
+          onClose={onClose}
+          suggestedDate={suggestedDate}
+          onStartFromSuggestedDate={onStartFromSuggestedDate}
+          decision={decision}
+          canProceed={canProceed}
+          setChoice={setChoice}
+          preview={preview}
+          affected={affected}
+          onConfirm={onConfirm}
+        />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FacilityScheduleConflictActions({
+  pending,
+  onClose,
+  suggestedDate,
+  onStartFromSuggestedDate,
+  decision,
+  canProceed,
+  setChoice,
+  preview,
+  affected,
+  onConfirm,
+}: {
+  pending: boolean;
+  onClose: () => void;
+  suggestedDate: string | undefined;
+  onStartFromSuggestedDate: ((date: string) => void) | undefined;
+  decision: {
+    token: string;
+    strategy: "trim" | "pause";
+    reason: string;
+  } | null;
+  canProceed: boolean | undefined;
+  setChoice: import("react").Dispatch<
+    import("react").SetStateAction<{
+      token: string;
+      strategy: "trim" | "pause";
+      reason: string;
+    } | null>
+  >;
+  preview: ScheduleChangePreview | null;
+  affected: {
+    id: string;
+    booking_code: string;
+    patient_name: string;
+    starts_at: string;
+    ends_at: string;
+    timezone: string;
+    status: string;
+    payment_hold: boolean;
+    row_version: string;
+  }[];
+  onConfirm: (decision: ScheduleConflictDecision) => void;
+}) {
+  const needsReason = affected.length > 0;
+  const confirmLabel = conflictConfirmLabel(
+    pending,
+    needsReason,
+    decision?.strategy
+  );
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        disabled={pending}
+        onClick={onClose}
+      >
+        Edit my new hours
+      </Button>
+      {suggestedDate && onStartFromSuggestedDate && !decision ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          title="Publishes the same hours from the first date with no booked patients in the way."
+          onClick={() => onStartFromSuggestedDate(suggestedDate)}
+        >
+          Start from {formatDisplayDate(suggestedDate)} instead
+        </Button>
+      ) : null}
+      {canProceed && !decision ? (
+        <>
+          <Button
+            type="button"
+            disabled={pending}
+            onClick={() =>
+              setChoice({
+                token: preview!.token,
+                strategy: "trim",
+                reason: "",
+              })
+            }
+          >
+            Replace overlapping availability
+          </Button>
           <Button
             type="button"
             variant="outline"
             disabled={pending}
-            onClick={onClose}
+            onClick={() =>
+              setChoice({
+                token: preview!.token,
+                strategy: "pause",
+                reason: "",
+              })
+            }
           >
-            Edit my new hours
+            Publish new schedule and pause affected blocks
           </Button>
-          {suggestedDate && onStartFromSuggestedDate && !decision ? (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending}
-              title="Publishes the same hours from the first date with no booked patients in the way."
-              onClick={() => onStartFromSuggestedDate(suggestedDate)}
-            >
-              Start from {formatDisplayDate(suggestedDate)} instead
-            </Button>
-          ) : null}
-          {canProceed && !decision ? (
-            <>
-              <Button
-                type="button"
-                disabled={pending}
-                onClick={() =>
-                  setChoice({
-                    token: preview!.token,
-                    strategy: "trim",
-                    reason: "",
-                  })
-                }
-              >
-                Replace overlapping availability
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() =>
-                  setChoice({
-                    token: preview!.token,
-                    strategy: "pause",
-                    reason: "",
-                  })
-                }
-              >
-                Publish new schedule and pause affected blocks
-              </Button>
-            </>
-          ) : decision ? (
-            <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setChoice(null)}
-              >
-                Back to options
-              </Button>
-              <Button
-                type="button"
-                disabled={
-                  pending ||
-                  !canProceed ||
-                  (affected.length > 0 && decision.reason.trim().length < 2)
-                }
-                onClick={() =>
-                  onConfirm({
-                    strategy: decision.strategy,
-                    patientReason: decision.reason.trim(),
-                  })
-                }
-              >
-                {pending
-                  ? "Saving schedules…"
-                  : affected.length
-                    ? "Publish and send rescheduling requests"
-                    : decision.strategy === "pause"
-                      ? "Confirm publish and pause"
-                      : "Confirm replacement"}
-              </Button>
-            </>
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
+        </>
+      ) : decision ? (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={() => setChoice(null)}
+          >
+            Back to options
+          </Button>
+          <Button
+            type="button"
+            disabled={
+              pending ||
+              !canProceed ||
+              (needsReason && decision.reason.trim().length < 2)
+            }
+            onClick={() =>
+              onConfirm({
+                strategy: decision.strategy,
+                patientReason: decision.reason.trim(),
+              })
+            }
+          >
+            {confirmLabel}
+          </Button>
+        </>
+      ) : null}
+    </div>
   );
+}
+
+function conflictConfirmLabel(
+  pending: boolean,
+  needsReason: boolean,
+  strategy?: "trim" | "pause"
+) {
+  if (pending) return "Saving schedules…";
+  if (needsReason) return "Publish and send rescheduling requests";
+  return strategy === "pause"
+    ? "Confirm publish and pause"
+    : "Confirm replacement";
 }

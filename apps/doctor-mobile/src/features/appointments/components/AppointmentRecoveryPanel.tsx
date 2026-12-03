@@ -8,10 +8,9 @@ import {
 } from "@startup/contracts";
 import { AppointmentRecoveryDialog, Button } from "@startup/mobile-ui";
 import { Heading, Label, Panel } from "../../../components/DoctorScreen";
-import {
-  useAppointmentRecovery,
-  type RecoveryIntent,
-} from "../hooks/useAppointmentRecovery";
+import { useAppointmentRecovery } from "../hooks/useAppointmentRecovery";
+import type { RecoveryIntent } from "../types/appointment-recovery";
+import { appointmentMoney } from "@startup/contracts";
 
 function RecoveryAction({
   item,
@@ -23,36 +22,20 @@ function RecoveryAction({
   onClose: () => void;
 }) {
   const { times, mutation } = useAppointmentRecovery(item, intent, onClose);
-  const title =
-    intent === "reschedule"
-      ? "Reschedule appointment"
-      : intent === "no_show"
-        ? "Mark patient no-show?"
-        : intent === "doctor_unavailable"
-          ? "Doctor unavailable"
-          : intent === "approve"
-            ? "Approve request"
-            : "Decline request";
+  const rescheduling = intent === "reschedule";
+  const error = recoveryError(mutation.error, rescheduling && times.isError);
   return (
     <AppointmentRecoveryDialog
       visible
       theme="doctor"
-      title={title}
-      actionLabel={
-        intent === "reschedule" ? "Confirm new time" : "Confirm decision"
-      }
-      description={
-        intent === "no_show"
-          ? "Confirm the patient did not attend. A checked-in patient may still be waiting because the clinic is delayed."
-          : intent === "reschedule"
-            ? "The replacement keeps this patient, doctor and visit type. Confirm the new time and fee before continuing."
-            : "Your decision and note will be visible to the patient."
-      }
+      title={recoveryTitles[intent]}
+      actionLabel={rescheduling ? "Confirm new time" : "Confirm decision"}
+      description={recoveryDescription(intent)}
       requireReason={intent !== "no_show"}
       busy={mutation.isPending}
-      loading={intent === "reschedule" && times.isLoading}
+      loading={rescheduling && times.isLoading}
       times={
-        intent === "reschedule"
+        rescheduling
           ? (times.data ?? []).map((slot) => ({
               value: slot.window_id,
               day: new Date(slot.starts_at).toLocaleDateString("en-CA", {
@@ -67,32 +50,45 @@ function RecoveryAction({
                 hour: "numeric",
                 minute: "2-digit",
               }),
-              fee: new Intl.NumberFormat("en-IN", {
-                style: "currency",
-                currency: slot.currency,
-              }).format(Number(slot.fee_minor) / 100),
+              fee: appointmentMoney(Number(slot.fee_minor), slot.currency),
             }))
           : undefined
       }
-      error={
-        mutation.error
-          ? userErrorMessage(
-              mutation.error,
-              "Could not update this appointment. Refresh and retry."
-            )
-          : intent === "reschedule" && times.isError
-            ? "Could not load available times."
-            : undefined
-      }
+      error={error}
       onRetry={() => {
         mutation.reset();
-        if (intent === "reschedule") void times.refetch();
+        if (rescheduling) void times.refetch();
       }}
       onClose={onClose}
       onSubmit={(value) => mutation.mutate(value)}
     />
   );
 }
+
+function recoveryError(error: unknown, timesError: boolean) {
+  if (error)
+    return userErrorMessage(
+      error,
+      "Could not update this appointment. Refresh and retry."
+    );
+  return timesError ? "Could not load available times." : undefined;
+}
+
+function recoveryDescription(intent: RecoveryIntent) {
+  if (intent === "no_show")
+    return "Confirm the patient did not attend. A checked-in patient may still be waiting because the clinic is delayed.";
+  if (intent === "reschedule")
+    return "The replacement keeps this patient, doctor and visit type. Confirm the new time and fee before continuing.";
+  return "Your decision and note will be visible to the patient.";
+}
+
+const recoveryTitles: Record<RecoveryIntent, string> = {
+  reschedule: "Reschedule appointment",
+  no_show: "Mark patient no-show?",
+  doctor_unavailable: "Doctor unavailable",
+  approve: "Approve request",
+  reject: "Decline request",
+};
 
 export function AppointmentRecoveryPanel({
   item,
@@ -110,45 +106,11 @@ export function AppointmentRecoveryPanel({
     <Panel>
       <Heading>{view.staffStatus}</Heading>
       {view.message ? <Label>{view.message}</Label> : null}
-      {request ? (
-        <View style={{ gap: 8 }}>
-          <Label>
-            {request.kind === "reschedule" ? "Reschedule" : "Attendance review"}{" "}
-            request · {request.status}
-          </Label>
-          <Label>{request.reason}</Label>
-          {request.target_starts_at ? (
-            <Label>
-              Requested time:{" "}
-              {new Date(request.target_starts_at).toLocaleString("en-IN", {
-                timeZone: item.timezone,
-              })}
-            </Label>
-          ) : null}
-          {request.decision_note ? (
-            <Label>{request.decision_note}</Label>
-          ) : null}
-          {request.status === "pending" ? (
-            <>
-              <Button
-                theme="doctor"
-                label={
-                  request.kind === "reschedule"
-                    ? "Approve reschedule"
-                    : "Resolve review"
-                }
-                onPress={() => setIntent("approve")}
-              />
-              <Button
-                theme="doctor"
-                variant="outline"
-                label="Decline request"
-                onPress={() => setIntent("reject")}
-              />
-            </>
-          ) : null}
-        </View>
-      ) : null}
+      <AppointmentRecoveryRequest
+        request={request}
+        item={item}
+        setIntent={setIntent}
+      />
       {view.canMarkNoShow ? (
         <Button
           theme="doctor"
@@ -194,4 +156,66 @@ export function AppointmentRecoveryPanel({
       ) : null}
     </Panel>
   );
+}
+
+function AppointmentRecoveryRequest({
+  request,
+  item,
+  setIntent,
+}: {
+  request:
+    | {
+        id: string;
+        kind: "reschedule" | "review";
+        reason: string;
+        status: "pending" | "approved" | "rejected" | "withdrawn";
+        row_version: string;
+        target_starts_at: string | null;
+        decision_note: string | null;
+        replacement_id: string | null;
+      }
+    | null
+    | undefined;
+  item: import("@startup/contracts").ClinicAppointment;
+  setIntent: import("react").Dispatch<
+    import("react").SetStateAction<RecoveryIntent | null>
+  >;
+}) {
+  return request ? (
+    <View style={{ gap: 8 }}>
+      <Label>
+        {request.kind === "reschedule" ? "Reschedule" : "Attendance review"}{" "}
+        request · {request.status}
+      </Label>
+      <Label>{request.reason}</Label>
+      {request.target_starts_at ? (
+        <Label>
+          Requested time:{" "}
+          {new Date(request.target_starts_at).toLocaleString("en-IN", {
+            timeZone: item.timezone,
+          })}
+        </Label>
+      ) : null}
+      {request.decision_note ? <Label>{request.decision_note}</Label> : null}
+      {request.status === "pending" ? (
+        <>
+          <Button
+            theme="doctor"
+            label={
+              request.kind === "reschedule"
+                ? "Approve reschedule"
+                : "Resolve review"
+            }
+            onPress={() => setIntent("approve")}
+          />
+          <Button
+            theme="doctor"
+            variant="outline"
+            label="Decline request"
+            onPress={() => setIntent("reject")}
+          />
+        </>
+      ) : null}
+    </View>
+  ) : null;
 }

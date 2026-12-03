@@ -129,86 +129,17 @@ export function AppointmentPaymentPanel({
         disabled={busy}
         mutate={requestAction}
       />
-      <Dialog
-        open={financialAction !== null}
-        onOpenChange={(open) => {
-          if (!open && !busy) setFinancialAction(null);
-        }}
-      >
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
-          <DialogTitle>
-            {financialAction?.action === "cash"
-              ? "Record cash received"
-              : "Confirm refund action"}
-          </DialogTitle>
-          <DialogDescription>
-            {financialAction?.action === "cash"
-              ? "Confirm receipt before this payment is recorded."
-              : "The patient will see your decision note."}
-          </DialogDescription>
-          {financialAction?.action === "cash" ? (
-            <>
-              <p className="text-xl font-semibold tabular-nums">
-                {appointmentMoney(billing.due_minor)}
-              </p>
-              <PaymentTermsDialog text={billing.policy_text} />
-              <label className="flex items-start gap-2 text-sm leading-6">
-                <input
-                  type="checkbox"
-                  className="accent-primary mt-1 size-4"
-                  checked={cashAccepted}
-                  disabled={busy}
-                  onChange={(event) => setCashAccepted(event.target.checked)}
-                />
-                Cash has been received and the patient agrees to the payment and
-                refund terms.
-              </label>
-            </>
-          ) : null}
-          <label className="block space-y-2 text-sm font-medium">
-            {financialAction?.action === "cash"
-              ? "Collection note"
-              : "Decision note"}
-            <textarea
-              className="border-input bg-background min-h-24 w-full rounded-lg border px-3 py-2 font-normal"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              maxLength={1000}
-              disabled={busy}
-            />
-          </label>
-          {mutation.isError ? (
-            <p role="alert" className="text-destructive text-sm">
-              {userErrorMessage(
-                mutation.error,
-                "Could not complete this payment action. Refresh and try again."
-              )}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              variant="outline"
-              disabled={busy}
-              onClick={() => setFinancialAction(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                busy ||
-                note.trim().length < 2 ||
-                (financialAction?.action === "cash" && !cashAccepted)
-              }
-              onClick={() => {
-                if (financialAction)
-                  mutation.mutate({ ...financialAction, note });
-              }}
-            >
-              {busy ? "Saving…" : "Confirm"}
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <AppointmentFinancialDialog
+        financialAction={financialAction}
+        busy={busy}
+        setFinancialAction={setFinancialAction}
+        billing={billing}
+        cashAccepted={cashAccepted}
+        setCashAccepted={setCashAccepted}
+        note={note}
+        setNote={setNote}
+        mutation={mutation}
+      />
       {mutation.isError && !financialAction ? (
         <p role="alert" className="text-destructive text-sm">
           {userErrorMessage(
@@ -498,5 +429,116 @@ function ClinicGatewayPayment({
         )
       ) : null}
     </>
+  );
+}
+
+function AppointmentFinancialDialog({
+  financialAction,
+  busy,
+  setFinancialAction,
+  billing,
+  cashAccepted,
+  setCashAccepted,
+  note,
+  setNote,
+  mutation,
+}: {
+  financialAction: FinancialAction | null;
+  busy: boolean;
+  setFinancialAction: import("react").Dispatch<
+    import("react").SetStateAction<FinancialAction | null>
+  >;
+  billing: NonNullable<
+    Awaited<ReturnType<typeof loadPortalAppointmentBilling>>
+  >;
+  cashAccepted: boolean;
+  setCashAccepted: import("react").Dispatch<
+    import("react").SetStateAction<boolean>
+  >;
+  note: string;
+  setNote: import("react").Dispatch<import("react").SetStateAction<string>>;
+  mutation: ReturnType<typeof useMutation<void, Error, unknown>>;
+}) {
+  return (
+    <Dialog
+      open={financialAction !== null}
+      onOpenChange={(open) => {
+        if (!open && !busy) setFinancialAction(null);
+      }}
+    >
+      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogTitle>
+          {financialAction?.action === "cash"
+            ? "Record cash received"
+            : "Confirm refund action"}
+        </DialogTitle>
+        <DialogDescription>
+          {financialAction?.action === "cash"
+            ? "Confirm receipt before this payment is recorded."
+            : "The patient will see your decision note."}
+        </DialogDescription>
+        {financialAction?.action === "cash" ? (
+          <>
+            <p className="text-xl font-semibold tabular-nums">
+              {appointmentMoney(billing.due_minor)}
+            </p>
+            <PaymentTermsDialog text={billing.policy_text} />
+            <label className="flex items-start gap-2 text-sm leading-6">
+              <input
+                type="checkbox"
+                className="accent-primary mt-1 size-4"
+                checked={cashAccepted}
+                disabled={busy}
+                onChange={(event) => setCashAccepted(event.target.checked)}
+              />
+              Cash has been received and the patient agrees to the payment and
+              refund terms.
+            </label>
+          </>
+        ) : null}
+        <label className="block space-y-2 text-sm font-medium">
+          {financialAction?.action === "cash"
+            ? "Collection note"
+            : "Decision note"}
+          <textarea
+            className="border-input bg-background min-h-24 w-full rounded-lg border px-3 py-2 font-normal"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={1000}
+            disabled={busy}
+          />
+        </label>
+        {mutation.isError ? (
+          <p role="alert" className="text-destructive text-sm">
+            {userErrorMessage(
+              mutation.error,
+              "Could not complete this payment action. Refresh and try again."
+            )}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => setFinancialAction(null)}
+          >
+            Cancel
+          </Button>
+          <Button
+            disabled={
+              busy ||
+              note.trim().length < 2 ||
+              (financialAction?.action === "cash" && !cashAccepted)
+            }
+            onClick={() => {
+              if (financialAction)
+                mutation.mutate({ ...financialAction, note });
+            }}
+          >
+            {busy ? "Saving…" : "Confirm"}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

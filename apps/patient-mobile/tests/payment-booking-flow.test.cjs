@@ -362,7 +362,16 @@ test("booking dialog names the correct action and requires consent before Pay & 
     if (!node) return [];
     if (Array.isArray(node)) return node.flatMap(nodes);
     if (typeof node !== "object") return [];
-    return [node, ...nodes(node.props?.children)];
+    return [
+      node,
+      ...nodes(
+        ["BookingConfirmationActions", "BookingPaymentTerms"].includes(
+          node.type?.name
+        )
+          ? node.type(node.props)
+          : node.props?.children
+      ),
+    ];
   }
   const props = {
     confirmation: {

@@ -24,12 +24,21 @@ import { ScheduleTimeBlocks } from "./ScheduleTimeBlocks";
 import { AppointmentRecoveryPolicy } from "./AppointmentRecoveryPolicy";
 import { ClockDurationPicker } from "./ClockDurationPicker";
 import { UnavailableDatePicker } from "./UnavailableDatePicker";
-import { card } from "../utils/facilityScheduleEditorConstants";
+import {
+  card,
+  facilityScheduleFields,
+} from "../utils/facilityScheduleEditorConstants";
 import { clinicTimeSlotCount } from "@startup/contracts";
 
 import { ScheduleConflictDialog } from "./ScheduleConflictDialog";
 import { ScheduleBusyBlocks } from "./ScheduleBusyBlocks";
 import { ScheduleAdjustmentNotices } from "./ScheduleAdjustmentNotices";
+
+const facilityScheduleTitles = {
+  clinic: "Clinic Schedule",
+  online: "Online Schedule",
+  home: "Home Visit Schedule",
+} as const;
 
 export function FacilityDoctorScheduleEditor({
   practiceId,
@@ -79,12 +88,7 @@ export function FacilityDoctorScheduleEditor({
     confirmConflict,
     startFromSuggestedDate,
   } = useFacilityDoctorSchedule({ practiceId, mode, transition });
-  const blocksKey =
-    mode === "clinic"
-      ? "clinicTimeBlocks"
-      : mode === "online"
-        ? "onlineTimeBlocks"
-        : "homeTimeBlocks";
+  const { blocksKey } = facilityScheduleFields[mode];
   const timeBlocks = draft[blocksKey] ?? [
     { start: draft[startKey] ?? "09:00", end: draft[endKey] ?? "17:00" },
   ];
@@ -95,15 +99,13 @@ export function FacilityDoctorScheduleEditor({
         .start,
       [endKey]: [...blocks].sort((a, b) => b.end.localeCompare(a.end))[0].end,
     });
+  const selectedServiceDays = new Set(serviceDays);
+  const publishDisabled = pending || schedule.isFetching;
   return (
     <div className="w-full max-w-full min-w-0 space-y-7 pb-4">
       <div className="space-y-1">
         <h1 className="text-foreground text-xl leading-7 font-semibold tracking-tight">
-          {mode === "clinic"
-            ? "Clinic Schedule"
-            : mode === "online"
-              ? "Online Schedule"
-              : "Home Visit Schedule"}
+          {facilityScheduleTitles[mode]}
         </h1>
         {result?.ok ? (
           <p className="text-sm text-[#475569]">{result.doctor.name}</p>
@@ -126,12 +128,11 @@ export function FacilityDoctorScheduleEditor({
           be merged with that update when you publish.
         </p>
       ) : null}
-      {schedule.isPending ? (
-        <div className={card} aria-label="Loading schedule">
-          <Skeleton className="h-6 w-64" />
-          <Skeleton className="h-32 w-full" />
-        </div>
-      ) : result?.ok ? (
+      <FacilityScheduleState
+        pending={schedule.isPending}
+        result={result}
+        onRetry={schedule.refetch}
+      >
         <form
           className="space-y-6"
           onSubmit={(event) => {
@@ -139,74 +140,27 @@ export function FacilityDoctorScheduleEditor({
             save();
           }}
         >
-          <ScheduleSection title="Working Days">
-            <p className="text-muted-foreground text-sm leading-6">
-              Select your working days.
-            </p>
-            <div className="grid grid-cols-7 gap-1.5 py-1">
-              {workingDayLabels.map((day, index) => {
-                const selected = serviceDays.includes(index + 1);
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    role="checkbox"
-                    aria-label={day}
-                    aria-checked={selected}
-                    disabled={pending}
-                    onClick={() =>
-                      update({
-                        [daysKey]: selected
-                          ? serviceDays.filter((value) => value !== index + 1)
-                          : [...serviceDays, index + 1].sort((a, b) => a - b),
-                      })
-                    }
-                    className={`flex h-11 min-w-0 items-center justify-center rounded-lg border text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008577] disabled:opacity-50 ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-muted"}`}
-                  >
-                    {day.slice(0, 3)}
-                  </button>
-                );
-              })}
-            </div>
-          </ScheduleSection>
-          <ScheduleSection
-            title={
-              mode === "clinic"
-                ? "Clinic Hours"
-                : mode === "online"
-                  ? "Online Hours"
-                  : "Home Visit Hours"
-            }
-          >
-            <p className="text-muted-foreground text-sm leading-6">
-              Add separate time blocks for these working days. Leave gaps for
-              other appointment types or breaks.
-            </p>
-            <ScheduleTimeBlocks
-              key={`${practiceId}:${mode}:${saved?.row_version ?? 0}`}
-              initialBlocks={timeBlocks}
-              end={draft[endKey] ?? "17:00"}
-              pending={pending}
-              onChange={changeBlocks}
-            />
-            <ScheduleBusyBlocks blocks={busyBlocks} overlaps={busyOverlaps} />
-            {batchingHints.map((hint) => (
-              <p key={hint} className="text-muted-foreground text-sm">
-                Tip: {hint}
-              </p>
-            ))}
-            {mode === "home" ? (
-              <NumberSetting
-                title="Travel buffer before and after each block"
-                value={draft.homeTravelBufferMinutes ?? 0}
-                min={0}
-                max={180}
-                suffix="min"
-                disabled={pending}
-                onChange={(value) => update({ homeTravelBufferMinutes: value })}
-              />
-            ) : null}
-          </ScheduleSection>
+          <FacilityScheduleWorkingDays
+            selectedServiceDays={selectedServiceDays}
+            pending={pending}
+            update={update}
+            daysKey={daysKey}
+            serviceDays={serviceDays}
+          />
+          <FacilityScheduleWorkingHours
+            mode={mode}
+            practiceId={practiceId}
+            saved={saved}
+            timeBlocks={timeBlocks}
+            draft={draft}
+            endKey={endKey}
+            pending={pending}
+            changeBlocks={changeBlocks}
+            busyBlocks={busyBlocks}
+            busyOverlaps={busyOverlaps}
+            batchingHints={batchingHints}
+            update={update}
+          />
           <AppointmentSlotSettings
             mode={mode}
             duration={duration}
@@ -273,23 +227,14 @@ export function FacilityDoctorScheduleEditor({
           </ScheduleSection>
           <Button
             type="submit"
-            disabled={pending || schedule.isFetching}
+            disabled={publishDisabled}
             className="min-h-11 w-full sm:w-auto"
           >
             {pending ? <Spinner /> : <CalendarDays size={17} />}
             Publish Schedule
           </Button>
         </form>
-      ) : (
-        <div className={card}>
-          <p role="alert">
-            {result && !result.ok ? result.error : "Could not load schedule."}
-          </p>
-          <Button variant="outline" onClick={() => void schedule.refetch()}>
-            Retry
-          </Button>
-        </div>
-      )}
+      </FacilityScheduleState>
       <HelpDialog
         open={showScheduleHelp}
         title="Set your schedule"
@@ -332,56 +277,49 @@ export function FacilityDoctorScheduleEditor({
         </p>
       </HelpDialog>
       <AppointmentRecoveryPolicy key={practiceId} practiceId={practiceId} />
-      <Dialog
-        open={suggestedDuration !== null}
-        onOpenChange={(open: boolean) => {
-          if (!open) setSuggestedDuration(null);
-        }}
-      >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white text-[#0f172a] sm:max-w-sm">
-          <DialogTitle>Suggested consultation duration</DialogTitle>
-          <DialogDescription>
-            Based on your working hours and daily booking limit. Review this
-            duration before publishing.
-          </DialogDescription>
-          <p className="text-lg font-semibold">
-            {suggestedDuration} minutes per consultation
-          </p>
-          <p className="text-sm text-[#475569]">
-            {suggestedTimes.length} appointment times within your hours, with up
-            to {draft[limitKey]} bookings per day.
-          </p>
-          <p className="text-sm text-[#475569]">
-            {suggestedTimes.slice(0, 4).join(" · ")}
-            {suggestedTimes.length > 4 ? " …" : ""}
-          </p>
-          <p className="text-sm text-[#475569]">
-            Later daily-limit changes will not recalculate it.
-          </p>
-          <Button
-            type="button"
-            onClick={() => {
-              if (suggestedDuration === null) return;
-              update({ [durationKey]: suggestedDuration });
-              setSuggestedDuration(null);
-            }}
-          >
-            Use this duration
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setSuggestedDuration(null)}
-          >
-            Keep current duration
-          </Button>
-        </DialogContent>
-      </Dialog>
+      <FacilityScheduleDurationPreview
+        suggestedDuration={suggestedDuration}
+        setSuggestedDuration={setSuggestedDuration}
+        suggestedTimes={suggestedTimes}
+        draft={draft}
+        limitKey={limitKey}
+        update={update}
+        durationKey={durationKey}
+      />
     </div>
   );
 }
 
 type ScheduleEditor = ReturnType<typeof useFacilityDoctorSchedule>;
+
+function FacilityScheduleState({
+  pending,
+  result,
+  onRetry,
+  children,
+}: {
+  pending: boolean;
+  result: ReturnType<typeof useFacilityDoctorSchedule>["result"];
+  onRetry: ReturnType<typeof useFacilityDoctorSchedule>["schedule"]["refetch"];
+  children: import("react").ReactNode;
+}) {
+  if (pending)
+    return (
+      <div className={card} aria-label="Loading schedule">
+        <Skeleton className="h-6 w-64" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  if (result?.ok) return children;
+  return (
+    <div className={card}>
+      <p role="alert">{result?.error ?? "Could not load schedule."}</p>
+      <Button variant="outline" onClick={() => void onRetry()}>
+        Retry
+      </Button>
+    </div>
+  );
+}
 
 function AppointmentSlotSettings({
   mode,
@@ -615,5 +553,217 @@ function HomeVisitSettings({
         </ScheduleSection>
       ) : null}
     </>
+  );
+}
+
+function FacilityScheduleWorkingDays({
+  selectedServiceDays,
+  pending,
+  update,
+  daysKey,
+  serviceDays,
+}: {
+  selectedServiceDays: Set<number>;
+  pending: boolean;
+  update: (
+    changes: Partial<import("@startup/contracts").DoctorScheduleSettings>
+  ) => void;
+  daysKey: "workingDays" | "onlineWorkingDays" | "homeWorkingDays";
+  serviceDays: number[];
+}) {
+  return (
+    <ScheduleSection title="Working Days">
+      <p className="text-muted-foreground text-sm leading-6">
+        Select your working days.
+      </p>
+      <div className="grid grid-cols-7 gap-1.5 py-1">
+        {workingDayLabels.map((day, index) => {
+          const selected = selectedServiceDays.has(index + 1);
+          return (
+            <button
+              key={day}
+              type="button"
+              role="checkbox"
+              aria-label={day}
+              aria-checked={selected}
+              disabled={pending}
+              onClick={() =>
+                update({
+                  [daysKey]: selected
+                    ? serviceDays.filter((value) => value !== index + 1)
+                    : [...serviceDays, index + 1].sort((a, b) => a - b),
+                })
+              }
+              className={`flex h-11 min-w-0 items-center justify-center rounded-lg border text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008577] disabled:opacity-50 ${selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground hover:bg-muted"}`}
+            >
+              {day.slice(0, 3)}
+            </button>
+          );
+        })}
+      </div>
+    </ScheduleSection>
+  );
+}
+
+function FacilityScheduleWorkingHours({
+  mode,
+  practiceId,
+  saved,
+  timeBlocks,
+  draft,
+  endKey,
+  pending,
+  changeBlocks,
+  busyBlocks,
+  busyOverlaps,
+  batchingHints,
+  update,
+}: {
+  mode: import("../types/facilityDoctorScheduleScreen").Mode;
+  practiceId: string;
+  saved: ReturnType<typeof useFacilityDoctorSchedule>["saved"];
+  timeBlocks: { start: string; end: string }[];
+  draft: ReturnType<typeof useFacilityDoctorSchedule>["draft"];
+  endKey: "clinicEnd" | "onlineEnd" | "homeEnd";
+  pending: boolean;
+  changeBlocks: (blocks: { start: string; end: string }[]) => void;
+  busyBlocks: {
+    rule_id: string;
+    practice_id: string;
+    facility_name: string;
+    mode: "online" | "clinic" | "home";
+    days: number[];
+    start: string;
+    end: string;
+    travel_buffer_minutes: number;
+    effective_from: string;
+    effective_until: string | null;
+  }[];
+  busyOverlaps: {
+    rule_id: string;
+    practice_id: string;
+    facility_name: string;
+    mode: "online" | "clinic" | "home";
+    days: number[];
+    start: string;
+    end: string;
+    travel_buffer_minutes: number;
+    effective_from: string;
+    effective_until: string | null;
+  }[];
+  batchingHints: string[];
+  update: (
+    changes: Partial<import("@startup/contracts").DoctorScheduleSettings>
+  ) => void;
+}) {
+  return (
+    <ScheduleSection
+      title={
+        mode === "clinic"
+          ? "Clinic Hours"
+          : mode === "online"
+            ? "Online Hours"
+            : "Home Visit Hours"
+      }
+    >
+      <p className="text-muted-foreground text-sm leading-6">
+        Add separate time blocks for these working days. Leave gaps for other
+        appointment types or breaks.
+      </p>
+      <ScheduleTimeBlocks
+        key={`${practiceId}:${mode}:${saved?.row_version ?? 0}`}
+        initialBlocks={timeBlocks}
+        end={draft[endKey] ?? "17:00"}
+        pending={pending}
+        onChange={changeBlocks}
+      />
+      <ScheduleBusyBlocks blocks={busyBlocks} overlaps={busyOverlaps} />
+      {batchingHints.map((hint) => (
+        <p key={hint} className="text-muted-foreground text-sm">
+          Tip: {hint}
+        </p>
+      ))}
+      {mode === "home" ? (
+        <NumberSetting
+          title="Travel buffer before and after each block"
+          value={draft.homeTravelBufferMinutes ?? 0}
+          min={0}
+          max={180}
+          suffix="min"
+          disabled={pending}
+          onChange={(value) => update({ homeTravelBufferMinutes: value })}
+        />
+      ) : null}
+    </ScheduleSection>
+  );
+}
+
+function FacilityScheduleDurationPreview({
+  suggestedDuration,
+  setSuggestedDuration,
+  suggestedTimes,
+  draft,
+  limitKey,
+  update,
+  durationKey,
+}: {
+  suggestedDuration: number | null;
+  setSuggestedDuration: import("react").Dispatch<
+    import("react").SetStateAction<number | null>
+  >;
+  suggestedTimes: string[];
+  draft: ReturnType<typeof useFacilityDoctorSchedule>["draft"];
+  limitKey: "walkinDailyLimit" | "onlineDailyLimit";
+  update: (
+    changes: Partial<import("@startup/contracts").DoctorScheduleSettings>
+  ) => void;
+  durationKey: "slotMinutes" | "onlineSlotMinutes" | "homeSlotMinutes";
+}) {
+  return (
+    <Dialog
+      open={suggestedDuration !== null}
+      onOpenChange={(open: boolean) => {
+        if (!open) setSuggestedDuration(null);
+      }}
+    >
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto bg-white text-[#0f172a] sm:max-w-sm">
+        <DialogTitle>Suggested consultation duration</DialogTitle>
+        <DialogDescription>
+          Based on your working hours and daily booking limit. Review this
+          duration before publishing.
+        </DialogDescription>
+        <p className="text-lg font-semibold">
+          {suggestedDuration} minutes per consultation
+        </p>
+        <p className="text-sm text-[#475569]">
+          {suggestedTimes.length} appointment times within your hours, with up
+          to {draft[limitKey]} bookings per day.
+        </p>
+        <p className="text-sm text-[#475569]">
+          {suggestedTimes.slice(0, 4).join(" · ")}
+          {suggestedTimes.length > 4 ? " …" : ""}
+        </p>
+        <p className="text-sm text-[#475569]">
+          Later daily-limit changes will not recalculate it.
+        </p>
+        <Button
+          type="button"
+          onClick={() => {
+            if (suggestedDuration === null) return;
+            update({ [durationKey]: suggestedDuration });
+            setSuggestedDuration(null);
+          }}
+        >
+          Use this duration
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setSuggestedDuration(null)}
+        >
+          Keep current duration
+        </Button>
+      </DialogContent>
+    </Dialog>
   );
 }

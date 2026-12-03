@@ -9,13 +9,12 @@ import {
   type NativeSyntheticEvent,
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { colors } from "@startup/design-tokens";
 import type { FadedScrollViewProps } from "../types/fadedScrollView";
 import { PullToRefresh } from "./PullToRefresh";
 
 export type { FadedScrollViewProps } from "../types/fadedScrollView";
 
-export const DEFAULT_FADED_EDGE_COLOR = colors.ui.fade;
+import { DEFAULT_FADED_EDGE_COLOR } from "../utils/fadedScrollConstants";
 
 export function FadedScrollView({
   containerStyle,

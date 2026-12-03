@@ -51,51 +51,12 @@ export function AmbulancePayment({ bookingId }: AmbulancePaymentProps) {
               : "Payment not completed"
       }
     >
-      {!billing.quote_id ? (
-        <AppText>
-          The operator is confirming the final fare. You can check it here
-          later.
-        </AppText>
-      ) : (
-        <>
-          {billing.refunded_minor > 0 ? (
-            <PaymentRow
-              label="Refunded"
-              value={appointmentMoney(billing.refunded_minor)}
-            />
-          ) : null}
-          {billing.can_pay &&
-          billing.status !== "authorized" &&
-          billing.status !== "checking" ? (
-            <Button
-              theme="patient"
-              label={`Pay online · ${appointmentMoney(billing.amount_minor)}`}
-              loading={mutation.isPending}
-              disabled={mutation.isPending}
-              onPress={() => mutation.mutate(pay)}
-            />
-          ) : null}
-          {billing.status !== "paid" ? (
-            <AppText variant="label">
-              {billing.method === "gateway"
-                ? "An online payment order is open. Refresh its status before discussing another payment method with the operator."
-                : "You can also pay the driver directly. They must confirm cash actually received."}{" "}
-              Payment does not affect emergency handover.
-            </AppText>
-          ) : null}
-          <Button
-            theme="patient"
-            label="Refresh payment status"
-            variant="outline"
-            loading={mutation.isPending}
-            disabled={mutation.isPending}
-            onPress={() => mutation.mutate(refresh)}
-          />
-          {billing.payment_id ? (
-            <PaymentReference value={billing.payment_id} />
-          ) : null}
-        </>
-      )}
+      <AmbulanceFareActions
+        billing={billing}
+        mutation={mutation}
+        pay={pay}
+        refresh={refresh}
+      />
       {mutation.isError ? (
         <AppText accessibilityRole="alert">
           {userErrorMessage(
@@ -105,5 +66,62 @@ export function AmbulancePayment({ bookingId }: AmbulancePaymentProps) {
         </AppText>
       ) : null}
     </PaymentSummary>
+  );
+}
+
+function AmbulanceFareActions({
+  billing,
+  mutation,
+  pay,
+  refresh,
+}: {
+  billing: NonNullable<ReturnType<typeof useAmbulancePayment>["saved"]["data"]>;
+  mutation: ReturnType<typeof useAmbulancePayment>["mutation"];
+  pay: ReturnType<typeof useAmbulancePayment>["pay"];
+  refresh: ReturnType<typeof useAmbulancePayment>["refresh"];
+}) {
+  return !billing.quote_id ? (
+    <AppText>
+      The operator is confirming the final fare. You can check it here later.
+    </AppText>
+  ) : (
+    <>
+      {billing.refunded_minor > 0 ? (
+        <PaymentRow
+          label="Refunded"
+          value={appointmentMoney(billing.refunded_minor)}
+        />
+      ) : null}
+      {billing.can_pay &&
+      billing.status !== "authorized" &&
+      billing.status !== "checking" ? (
+        <Button
+          theme="patient"
+          label={`Pay online · ${appointmentMoney(billing.amount_minor)}`}
+          loading={mutation.isPending}
+          disabled={mutation.isPending}
+          onPress={() => mutation.mutate(pay)}
+        />
+      ) : null}
+      {billing.status !== "paid" ? (
+        <AppText variant="label">
+          {billing.method === "gateway"
+            ? "An online payment order is open. Refresh its status before discussing another payment method with the operator."
+            : "You can also pay the driver directly. They must confirm cash actually received."}{" "}
+          Payment does not affect emergency handover.
+        </AppText>
+      ) : null}
+      <Button
+        theme="patient"
+        label="Refresh payment status"
+        variant="outline"
+        loading={mutation.isPending}
+        disabled={mutation.isPending}
+        onPress={() => mutation.mutate(refresh)}
+      />
+      {billing.payment_id ? (
+        <PaymentReference value={billing.payment_id} />
+      ) : null}
+    </>
   );
 }

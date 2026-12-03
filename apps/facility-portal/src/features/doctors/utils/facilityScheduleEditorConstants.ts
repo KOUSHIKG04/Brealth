@@ -35,3 +35,36 @@ export const unavailableServiceOptions = [
   ["clinic", "Clinic"],
   ["home", "Home"],
 ] as const;
+
+export const facilityScheduleFields = {
+  clinic: {
+    daysKey: "workingDays",
+    startKey: "clinicStart",
+    endKey: "clinicEnd",
+    durationKey: "slotMinutes",
+    limitKey: "walkinDailyLimit",
+    feeKey: "clinicFeeMinor",
+    blocksKey: "clinicTimeBlocks",
+    feeLabel: "Clinic Visit",
+  },
+  online: {
+    daysKey: "onlineWorkingDays",
+    startKey: "onlineStart",
+    endKey: "onlineEnd",
+    durationKey: "onlineSlotMinutes",
+    limitKey: "onlineDailyLimit",
+    feeKey: "onlineFeeMinor",
+    blocksKey: "onlineTimeBlocks",
+    feeLabel: "Online Consultation",
+  },
+  home: {
+    daysKey: "homeWorkingDays",
+    startKey: "homeStart",
+    endKey: "homeEnd",
+    durationKey: "homeSlotMinutes",
+    limitKey: "walkinDailyLimit",
+    feeKey: "homeFeeMinor",
+    blocksKey: "homeTimeBlocks",
+    feeLabel: "Home Visit",
+  },
+} as const;

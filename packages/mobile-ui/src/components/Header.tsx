@@ -74,31 +74,14 @@ export function Header({
             </Pressable>
           ) : null}
 
-          {centerContent ? (
-            <View style={styles.centerContent}>{centerContent}</View>
-          ) : (
-            <View
-              style={[
-                styles.titleContainer,
-                centered && styles.titleContainerCentered,
-              ]}
-            >
-              {title ? (
-                <Text
-                  variant="screenTitle"
-                  numberOfLines={readable ? 2 : 1}
-                  style={[
-                    styles.title,
-                    centered && styles.centeredText,
-                    { color: foregroundColor },
-                    titleStyle,
-                  ]}
-                >
-                  {title}
-                </Text>
-              ) : null}
-            </View>
-          )}
+          <HeaderTitle
+            centerContent={centerContent}
+            centered={centered}
+            title={title}
+            readable={readable}
+            foregroundColor={foregroundColor}
+            titleStyle={titleStyle}
+          />
 
           {rightAction ? (
             <View style={styles.rightAction}>{rightAction}</View>
@@ -158,3 +141,42 @@ const styles = StyleSheet.create({
     ...typography.headerText,
   },
 });
+
+function HeaderTitle({
+  centerContent,
+  centered,
+  title,
+  readable,
+  foregroundColor,
+  titleStyle,
+}: {
+  centerContent: import("react").ReactNode;
+  centered: boolean;
+  title: string | undefined;
+  readable: boolean;
+  foregroundColor: string;
+  titleStyle: import("react-native").TextStyle | undefined;
+}) {
+  return centerContent ? (
+    <View style={styles.centerContent}>{centerContent}</View>
+  ) : (
+    <View
+      style={[styles.titleContainer, centered && styles.titleContainerCentered]}
+    >
+      {title ? (
+        <Text
+          variant="screenTitle"
+          numberOfLines={readable ? 2 : 1}
+          style={[
+            styles.title,
+            centered && styles.centeredText,
+            { color: foregroundColor },
+            titleStyle,
+          ]}
+        >
+          {title}
+        </Text>
+      ) : null}
+    </View>
+  );
+}

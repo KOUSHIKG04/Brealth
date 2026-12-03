@@ -18,6 +18,7 @@ import type {
   FlowProps,
 } from "../types/consultation";
 import { vitalUnits } from "../utils/consultationConstants";
+import { localDateKey } from "@startup/contracts";
 
 export function useConsultationForm({
   appointmentId,
@@ -76,12 +77,7 @@ export function useConsultationForm({
   const [followupReason, setFollowupReason] = useState(
     initial.followup?.reason ?? ""
   );
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: timezone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(new Date(), timezone);
   const tomorrow = new Date(Date.parse(`${today}T12:00:00Z`) + 86400000)
     .toISOString()
     .slice(0, 10);

@@ -116,9 +116,10 @@ export { TextArea, type TextAreaProps } from "./primitives/TextArea";
 
 export {
   FadedScrollView,
-  DEFAULT_FADED_EDGE_COLOR,
   type FadedScrollViewProps,
 } from "./primitives/FadedScrollView";
+
+export { DEFAULT_FADED_EDGE_COLOR } from "./utils/fadedScrollConstants";
 
 export {
   PullToRefresh,

@@ -308,7 +308,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 30,
-    elevation: 30,
     backgroundColor: "transparent",
   },
   headerControlsRow: {
@@ -347,7 +346,6 @@ const styles = StyleSheet.create({
     right: 0,
     left: 0,
     zIndex: 10,
-    elevation: 10,
   },
   search: {
     width: "100%",
@@ -357,11 +355,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     borderWidth: 0.5,
     borderRadius: 24,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.85,
-    elevation: 6,
+    boxShadow: "0px 4px 3.85px rgba(0, 0, 0, 0.1)",
   },
   searchInput: {
     fontFamily: fontFamilies.regular,

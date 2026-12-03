@@ -63,15 +63,7 @@ export function TripPayment({ bookingId }: { bookingId: string }) {
         billing.quote_id ? appointmentMoney(billing.amount_minor) : undefined
       }
       amountLabel="Final fare"
-      status={
-        billing.status === "paid"
-          ? "Payment received"
-          : billing.status === "authorized"
-            ? "Online payment awaiting capture"
-            : billing.status === "checking"
-              ? "Online payment is being checked"
-              : "Payment not completed"
-      }
+      status={tripPaymentStatus(billing.status)}
     >
       {!billing.quote_id ? (
         <Copy>Final fare awaiting confirmation by the operator.</Copy>
@@ -110,4 +102,17 @@ export function TripPayment({ bookingId }: { bookingId: string }) {
       ) : null}
     </PaymentSummary>
   );
+}
+
+function tripPaymentStatus(status: string) {
+  switch (status) {
+    case "paid":
+      return "Payment received";
+    case "authorized":
+      return "Online payment awaiting capture";
+    case "checking":
+      return "Online payment is being checked";
+    default:
+      return "Payment not completed";
+  }
 }

@@ -111,6 +111,8 @@ function harness(extra = {}) {
   function nodes(node, type) {
     if (!node || typeof node !== "object") return [];
     if (Array.isArray(node)) return node.flatMap((child) => nodes(child, type));
+    if (node.type?.name === "AppointmentRecoveryFields")
+      return nodes(node.type(node.props), type);
     return [
       ...(node.type === type ? [node] : []),
       ...nodes(node.props?.children, type),

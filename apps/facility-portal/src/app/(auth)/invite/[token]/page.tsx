@@ -10,8 +10,7 @@ export default async function InvitePage({
 }: {
   params: Promise<{ token: string }>;
 }) {
-  const { token } = await params;
-  const client = await createClient();
+  const [{ token }, client] = await Promise.all([params, createClient()]);
   const {
     data: { user },
   } = await client.auth.getUser();

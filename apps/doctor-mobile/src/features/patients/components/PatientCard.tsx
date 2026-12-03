@@ -47,59 +47,17 @@ export function PatientCard({
         }`;
   return (
     <View style={styles.card}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${appointment.patient_name}, ${consultationLabel}, ${recovery.staffStatus}. Open appointment`}
-        onPress={onOpen}
-        style={({ pressed }) => [ui.row, pressed && { opacity: 0.88 }]}
-      >
-        <View
-          style={[
-            styles.avatar,
-            { width: home ? 40 : 52, height: home ? 40 : 52 },
-          ]}
-        >
-          <User size={home ? 25 : 28} color="white" />
-        </View>
-        <View style={ui.flex}>
-          <Heading style={styles.white}>{appointment.patient_name}</Heading>
-          <Label variant="caption" style={styles.secondary}>
-            {home
-              ? `${appointment.patient_gender ?? "Gender unavailable"}, ${appointment.patient_age_years ?? "age unavailable"}${queueLabel}`
-              : `${appointment.patient_gender ?? "Gender unavailable"}, Age - ${appointment.patient_age_years ?? "unavailable"}`}
-          </Label>
-          {!home ? (
-            <Label variant="labelSmall" style={styles.time}>
-              {time}
-            </Label>
-          ) : null}
-        </View>
-        <View style={styles.badge}>
-          <Label variant="labelSmall" style={styles.badgeText}>
-            {home
-              ? expiredRequest
-                ? "REQUEST EXPIRED"
-                : completed
-                  ? "COMPLETED"
-                  : recovery.staffStatus.toUpperCase()
-              : recovery.needsReview ||
-                  recovery.bookAgain ||
-                  appointment.recovery?.outcome ||
-                  appointment.status === "in_consultation"
-                ? recovery.staffStatus
-                : appointment.visit_mode === "online"
-                  ? "ONLINE"
-                  : appointment.visit_mode === "home"
-                    ? "HOME VISIT"
-                    : "IN-PERSON (OPD)"}
-          </Label>
-        </View>
-        {!home ? (
-          <View style={styles.arrow}>
-            <ChevronRight size={20} color={palette.primary} />
-          </View>
-        ) : null}
-      </Pressable>
+      <PatientStatusSummary
+        appointment={appointment}
+        consultationLabel={consultationLabel}
+        recovery={recovery}
+        onOpen={onOpen}
+        home={home}
+        queueLabel={queueLabel}
+        time={time}
+        expiredRequest={expiredRequest}
+        completed={completed}
+      />
       {home ? (
         <>
           <View style={ui.between}>
@@ -166,3 +124,104 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
 });
+
+function PatientStatusSummary({
+  appointment,
+  consultationLabel,
+  recovery,
+  onOpen,
+  home,
+  queueLabel,
+  time,
+  expiredRequest,
+  completed,
+}: {
+  appointment: import("@startup/contracts").ClinicAppointment;
+  consultationLabel:
+    "Video Consultation" | "Home Visit" | "In-person (OPD) Consultation";
+  recovery: ReturnType<typeof appointmentRecoveryView>;
+  onOpen: () => void;
+  home: boolean;
+  queueLabel: string;
+  time: string;
+  expiredRequest: boolean;
+  completed: boolean;
+}) {
+  const status = patientCardStatus(
+    appointment,
+    recovery,
+    home,
+    expiredRequest,
+    completed
+  );
+  const meta = patientCardMeta(appointment, home, queueLabel);
+  const avatarSize = home ? 40 : 52;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${appointment.patient_name}, ${consultationLabel}, ${recovery.staffStatus}. Open appointment`}
+      onPress={onOpen}
+      style={({ pressed }) => [ui.row, pressed && { opacity: 0.88 }]}
+    >
+      <View style={[styles.avatar, { width: avatarSize, height: avatarSize }]}>
+        <User size={home ? 25 : 28} color="white" />
+      </View>
+      <View style={ui.flex}>
+        <Heading style={styles.white}>{appointment.patient_name}</Heading>
+        <Label variant="caption" style={styles.secondary}>
+          {meta}
+        </Label>
+        {!home ? (
+          <Label variant="labelSmall" style={styles.time}>
+            {time}
+          </Label>
+        ) : null}
+      </View>
+      <View style={styles.badge}>
+        <Label variant="labelSmall" style={styles.badgeText}>
+          {status}
+        </Label>
+      </View>
+      {!home ? (
+        <View style={styles.arrow}>
+          <ChevronRight size={20} color={palette.primary} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
+function patientCardMeta(
+  appointment: import("@startup/contracts").ClinicAppointment,
+  home: boolean,
+  queueLabel: string
+) {
+  const gender = appointment.patient_gender ?? "Gender unavailable";
+  if (home)
+    return `${gender}, ${appointment.patient_age_years ?? "age unavailable"}${queueLabel}`;
+  return `${gender}, Age - ${appointment.patient_age_years ?? "unavailable"}`;
+}
+
+function patientCardStatus(
+  appointment: import("@startup/contracts").ClinicAppointment,
+  recovery: ReturnType<typeof appointmentRecoveryView>,
+  home: boolean,
+  expired: boolean,
+  completed: boolean
+) {
+  if (home) {
+    if (expired) return "REQUEST EXPIRED";
+    if (completed) return "COMPLETED";
+    return recovery.staffStatus.toUpperCase();
+  }
+  if (
+    recovery.needsReview ||
+    recovery.bookAgain ||
+    appointment.recovery?.outcome ||
+    appointment.status === "in_consultation"
+  )
+    return recovery.staffStatus;
+  if (appointment.visit_mode === "online") return "ONLINE";
+  if (appointment.visit_mode === "home") return "HOME VISIT";
+  return "IN-PERSON (OPD)";
+}

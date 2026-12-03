@@ -56,6 +56,8 @@ export function UnavailableTimeManager({
     (item) =>
       item.state === "active" && new Date(item.ends_at).getTime() > Date.now()
   );
+  const selectedScopes = new Set(scopes);
+  const addButton = unavailableTimeButton(adding);
   return (
     <>
       <Panel>
@@ -69,41 +71,19 @@ export function UnavailableTimeManager({
           {practiceId ? (
             <Button
               theme="doctor"
-              variant={adding ? "ghost" : "outline"}
-              label={adding ? "Cancel" : "Add time off"}
-              leftIcon={
-                adding ? undefined : <Plus size={16} color={palette.primary} />
-              }
+              {...addButton}
               disabled={busy}
               onPress={() => setAdding((open) => !open)}
             />
           ) : null}
         </View>
-        {adding ? (
-          <>
-            <FadedScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 8 }}
-            >
-              {filters.map(([value, label]) => (
-                <Chip
-                  key={value}
-                  theme="doctor"
-                  variant="radio"
-                  label={label}
-                  accessibilityRole="checkbox"
-                  selected={scopes.includes(value)}
-                  disabled={busy}
-                  onPress={() => toggleScope(value)}
-                />
-              ))}
-            </FadedScrollView>
-            <Label muted>
-              This block applies to {scopeLabel.toLowerCase()}.
-            </Label>
-          </>
-        ) : null}
+        <UnavailableTimeEntry
+          adding={adding}
+          selectedScopes={selectedScopes}
+          busy={busy}
+          toggleScope={toggleScope}
+          scopeLabel={scopeLabel}
+        />
         {approvalRequired ? (
           <View accessibilityLiveRegion="polite" style={{ gap: 4 }}>
             <Label variant="caption" muted>
@@ -144,23 +124,23 @@ export function UnavailableTimeManager({
             formOpen={adding}
             busy={busy}
             pendingAction={pending}
-            canAdd={Boolean(
-              zone &&
-              date &&
-              start &&
-              end &&
-              reason.trim().length >= 2 &&
-              !unavailable.isFetching
-            )}
+            canAdd={canAddTimeOff({
+              zone,
+              date,
+              start,
+              end,
+              reason,
+              fetching: unavailable.isFetching,
+            })}
             onAddLeave={() => void add()}
             unavailable={(
               unavailable.data as ClinicUnavailability[] | undefined
             )?.filter(
               (item) =>
                 !adding ||
-                scopes.includes("all") ||
+                selectedScopes.has("all") ||
                 item.service_mode === "all" ||
-                scopes.includes(item.service_mode)
+                selectedScopes.has(item.service_mode)
             )}
             onRemoveLeave={remove}
             isError={unavailable.isError || practices.isError || doctor.isError}
@@ -168,5 +148,70 @@ export function UnavailableTimeManager({
         ) : null}
       </Panel>
     </>
+  );
+}
+
+function UnavailableTimeEntry({
+  adding,
+  selectedScopes,
+  busy,
+  toggleScope,
+  scopeLabel,
+}: {
+  adding: boolean;
+  selectedScopes: Set<"clinic" | "online" | "home" | "all">;
+  busy: boolean;
+  toggleScope: (
+    value: import("../types/unavailable-time-manager").Scope
+  ) => void;
+  scopeLabel: string;
+}) {
+  return adding ? (
+    <>
+      <FadedScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ gap: 8 }}
+      >
+        {filters.map(([value, label]) => (
+          <Chip
+            key={value}
+            theme="doctor"
+            variant="radio"
+            label={label}
+            accessibilityRole="checkbox"
+            selected={selectedScopes.has(value)}
+            disabled={busy}
+            onPress={() => toggleScope(value)}
+          />
+        ))}
+      </FadedScrollView>
+      <Label muted>This block applies to {scopeLabel.toLowerCase()}.</Label>
+    </>
+  ) : null;
+}
+
+function unavailableTimeButton(adding: boolean) {
+  if (adding) return { variant: "ghost", label: "Cancel" } as const;
+  return {
+    variant: "outline",
+    label: "Add time off",
+    leftIcon: <Plus size={16} color={palette.primary} />,
+  } as const;
+}
+
+function canAddTimeOff({
+  zone,
+  date,
+  start,
+  end,
+  reason,
+  fetching,
+}: Pick<
+  ReturnType<typeof useUnavailableTimeManager>,
+  "zone" | "date" | "start" | "end" | "reason"
+> & { fetching: boolean }) {
+  return Boolean(
+    zone && date && start && end && reason.trim().length >= 2 && !fetching
   );
 }

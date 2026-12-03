@@ -63,11 +63,7 @@ const styles = StyleSheet.create({
     height: 88,
     borderRadius: 44,
     backgroundColor: colors.white,
-    elevation: 3,
-    shadowColor: colors.patient.text,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
+    boxShadow: `0px 2px 4px ${colors.patient.text}24`,
   },
   avatar: {
     width: 88,

@@ -324,11 +324,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     borderWidth: 0,
     borderRadius: 24,
-    shadowColor: colors.black,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 3.85,
-    elevation: 4,
+    boxShadow: "0px 4px 3.85px rgba(0, 0, 0, 0.1)",
   },
   searchInput: {
     fontFamily: fontFamilies.regular,

@@ -15,7 +15,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   View,
 } from "react-native";
 import { router } from "expo-router";
@@ -40,6 +39,21 @@ export function ChatScreen() {
       <DriverMessageBubble message={item} />
     ),
     []
+  );
+
+  const renderQuickReply = useCallback(
+    ({ item }: { item: string }) => (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => submit(item)}
+        style={styles.chip}
+      >
+        <Copy variant="caption" style={quickReplyTextStyle}>
+          {item}
+        </Copy>
+      </Pressable>
+    ),
+    [submit]
   );
 
   return (
@@ -67,24 +81,14 @@ export function ChatScreen() {
       >
         {active ? (
           <>
-            <ScrollView
+            <FlatList
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.quick}
-            >
-              {quickReplies.map((text) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={text}
-                  onPress={() => submit(text)}
-                  style={styles.chip}
-                >
-                  <Copy variant="caption" style={{ color: palette.primary }}>
-                    {text}
-                  </Copy>
-                </Pressable>
-              ))}
-            </ScrollView>
+              data={quickReplies}
+              keyExtractor={(text) => text}
+              renderItem={renderQuickReply}
+            />
             <View style={ui.row}>
               <Input
                 variant="unstyled"
@@ -116,3 +120,5 @@ export function ChatScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+const quickReplyTextStyle = { color: palette.primary };

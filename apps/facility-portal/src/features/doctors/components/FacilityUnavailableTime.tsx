@@ -41,6 +41,7 @@ export function FacilityUnavailableTime({
     result,
     zone,
   } = useFacilityUnavailableTime({ practiceId, transition });
+  const selectedScopeSet = new Set(selectedScopes);
   return (
     <section className={`${card} max-w-full min-w-0`}>
       <h2 className="text-base leading-6 font-semibold">
@@ -54,13 +55,13 @@ export function FacilityUnavailableTime({
         {scopes.map(([value, label]) => (
           <label
             key={value}
-            className={`flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#008577] ${selectedScopes.includes(value) ? "border-[#008577] bg-[#008577] text-white" : "border-[#e2e8f0] bg-white text-[#0f172a]"}`}
+            className={`flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg border px-3 text-sm font-medium focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#008577] ${selectedScopeSet.has(value) ? "border-[#008577] bg-[#008577] text-white" : "border-[#e2e8f0] bg-white text-[#0f172a]"}`}
           >
             <input
               type="checkbox"
               name={`unavailable-service-${practiceId}`}
               value={value}
-              checked={selectedScopes.includes(value)}
+              checked={selectedScopeSet.has(value)}
               disabled={pending}
               onChange={() => toggleScope(value)}
               className="mr-2 h-4 w-4 shrink-0 appearance-none rounded-full border border-current checked:border-4 disabled:cursor-not-allowed"
@@ -118,9 +119,9 @@ export function FacilityUnavailableTime({
             .filter(
               (item) =>
                 item.state === "active" &&
-                (selectedScopes.includes("all") ||
+                (selectedScopeSet.has("all") ||
                   item.service_mode === "all" ||
-                  selectedScopes.includes(item.service_mode))
+                  selectedScopeSet.has(item.service_mode))
             )
             .map((item) => (
               <div

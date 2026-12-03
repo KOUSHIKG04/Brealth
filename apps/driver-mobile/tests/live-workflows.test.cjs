@@ -312,6 +312,7 @@ function locationPicker(file, from) {
         }),
         useMemo: (callback) => callback(),
         useCallback: (callback) => callback,
+        useEffectEvent: (callback) => callback,
         useEffect() {},
       },
       "react/jsx-runtime": { jsx, jsxs: jsx },
@@ -378,6 +379,7 @@ function locationPicker(file, from) {
     if (Array.isArray(node)) return node.forEach(walk);
     if (!node || typeof node !== "object") return;
     nodes.push(node);
+    if (node.type?.name === "LocationPickerView") walk(node.type(node.props));
     walk(node.props?.children);
   }
   walk(Screen());

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -67,39 +67,19 @@ export function ToastCard({
   const { width } = useWindowDimensions();
   const feedback = useSoundEffects();
   const latest = useRef({ onDismiss, onInteraction, onExit });
-  latest.current = { onDismiss, onInteraction, onExit };
-  const opacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
-  const y = useRef(
-    new Animated.Value((slot.y - 8) * (bottom ? -1 : 1))
-  ).current;
-  const scale = useRef(new Animated.Value(slot.scale * 0.98)).current;
-  const drag = useRef(new Animated.ValueXY()).current;
+  useLayoutEffect(() => {
+    latest.current = { onDismiss, onInteraction, onExit };
+  }, [onDismiss, onInteraction, onExit]);
+  const [opacity] = useState(() => new Animated.Value(reducedMotion ? 1 : 0));
+  const [y] = useState(
+    () => new Animated.Value((slot.y - 8) * (bottom ? -1 : 1))
+  );
+  const [scale] = useState(() => new Animated.Value(slot.scale * 0.98));
+  const [drag] = useState(() => new Animated.ValueXY());
   const copy = toastCopy(note);
   const state = note.state ?? note.type;
-  const ink =
-    state === "error"
-      ? palette.error
-      : state === "warning"
-        ? palette.warning
-        : colorScheme === "dark"
-          ? toastTokens.dark.accent
-          : theme.primaryText;
-  const soft =
-    state === "error"
-      ? palette.errorSoft
-      : state === "warning"
-        ? palette.warningSoft
-        : colorScheme === "dark"
-          ? palette.track
-          : theme.soft;
-  const Icon =
-    state === "error"
-      ? CircleAlert
-      : state === "warning"
-        ? TriangleAlert
-        : state === "success"
-          ? CircleCheck
-          : Info;
+  const { ink, soft, Icon } = toastAppearance(state, colorScheme, theme);
+  const inactive = behind || exiting;
 
   useEffect(() => {
     const animation = Animated.parallel([
@@ -193,11 +173,9 @@ export function ToastCard({
   return (
     <Animated.View
       {...gesture.panHandlers}
-      pointerEvents={behind || exiting ? "none" : "auto"}
-      accessibilityElementsHidden={behind || exiting}
-      importantForAccessibility={
-        behind || exiting ? "no-hide-descendants" : "auto"
-      }
+      pointerEvents={inactive ? "none" : "auto"}
+      accessibilityElementsHidden={inactive}
+      importantForAccessibility={inactive ? "no-hide-descendants" : "auto"}
       style={[
         styles.slot,
         styles.shadow,
@@ -325,15 +303,33 @@ export function ToastCard({
   );
 }
 
+function toastAppearance(
+  state: Note["state"] | Note["type"],
+  colorScheme: ToastCardProps["colorScheme"],
+  theme: ReturnType<typeof useMobileTheme>
+) {
+  const palette = toastTokens[colorScheme];
+  if (state === "error")
+    return { ink: palette.error, soft: palette.errorSoft, Icon: CircleAlert };
+  if (state === "warning")
+    return {
+      ink: palette.warning,
+      soft: palette.warningSoft,
+      Icon: TriangleAlert,
+    };
+  const dark = colorScheme === "dark";
+  return {
+    ink: dark ? toastTokens.dark.accent : theme.primaryText,
+    soft: dark ? palette.track : theme.soft,
+    Icon: state === "success" ? CircleCheck : Info,
+  };
+}
+
 const styles = StyleSheet.create({
   slot: { position: "absolute", width: "100%" },
   shadow: {
     borderRadius: toastTokens.radius,
-    shadowColor: colors.ui.shadow,
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
-    elevation: 6,
+    boxShadow: "0px 5px 12px rgba(0, 0, 0, 0.14)",
   },
   card: {
     minHeight: toastTokens.minHeight,

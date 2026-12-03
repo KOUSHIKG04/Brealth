@@ -64,10 +64,7 @@ export function AppointmentRecovery({
                 minute: "2-digit",
               }),
               fee:
-                new Intl.NumberFormat("en-IN", {
-                  style: "currency",
-                  currency: slot.currency,
-                }).format(Number(slot.fee_minor) / 100) +
+                appointmentMoney(Number(slot.fee_minor), slot.currency) +
                 (billing.data?.charge_id
                   ? Number(slot.fee_minor) > billing.data.credit_minor
                     ? ` · ${appointmentMoney(Number(slot.fee_minor) - billing.data.credit_minor)} additional payment`

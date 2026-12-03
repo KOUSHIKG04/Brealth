@@ -1,6 +1,14 @@
 import { FloatingVideo } from "./FloatingVideo";
 import { AppText as Text } from "../primitives/AppText";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -120,138 +128,26 @@ export function ConsultationCall(props: ConsultationCallProps) {
       style={[styles.root, { backgroundColor: palette.surface }]}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      <View
-        style={[
-          styles.header,
-          { paddingTop: insets.top + 8, backgroundColor: palette.primary },
-        ]}
-      >
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Leave call screen"
-          onPress={props.onBack}
-          style={styles.headerButton}
-        >
-          <ChevronLeft size={24} color={colors.white} />
-        </Pressable>
-        <View style={styles.heading}>
-          <Text variant="body" numberOfLines={1} style={styles.name}>
-            {name}
-          </Text>
-          <Text
-            variant="body"
-            style={styles.status}
-            accessibilityLiveRegion="polite"
-          >
-            {props.notice
-              ? props.notice
-              : props.connected
-                ? chat
-                  ? "In-call chat"
-                  : "Video consultation"
-                : "Connecting…"}
-          </Text>
-        </View>
-        {chat ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close chat and return to video"
-            onPress={() => setChat(false)}
-            style={styles.headerButton}
-          >
-            <X size={22} color={colors.white} />
-          </Pressable>
-        ) : null}
-      </View>
+      <CallHeader
+        insets={insets}
+        palette={palette}
+        props={props}
+        name={name}
+        chat={chat}
+        setChat={setChat}
+      />
       <View
         style={styles.stage}
         onLayout={(event) => setFrame(event.nativeEvent.layout)}
       >
         {chat ? (
-          <View style={styles.thread}>
-            <FlatList
-              ref={list}
-              data={messages ?? []}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.messages}
-              keyboardShouldPersistTaps="handled"
-              onContentSizeChange={() =>
-                list.current?.scrollToEnd({ animated: false })
-              }
-              renderItem={({ item }) => (
-                <View
-                  style={[
-                    styles.bubble,
-                    item.sender_id === identityId
-                      ? {
-                          alignSelf: "flex-end",
-                          backgroundColor: palette.surface,
-                        }
-                      : styles.received,
-                  ]}
-                >
-                  <Text
-                    variant="body"
-                    style={[styles.message, { color: palette.text }]}
-                  >
-                    {item.body}
-                  </Text>
-                  <Text variant="caption" style={styles.time}>
-                    {new Date(item.created_at).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
-                  </Text>
-                </View>
-              )}
-              ListEmptyComponent={
-                <Text variant="body" style={styles.empty}>
-                  Messages shared during this consultation appear here.
-                </Text>
-              }
-            />
-            <View style={styles.composer}>
-              <Input
-                accessibilityLabel="Consultation message"
-                placeholder={"Type a message…"}
-                value={draft}
-                onChangeText={setDraft}
-                multiline
-                maxLength={2000}
-                editable={
-                  props.chatAllowed && props.connected && !props.sending
-                }
-                containerStyle={styles.input}
-                style={styles.inputText}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Send message"
-                disabled={
-                  !draft.trim() ||
-                  props.sending ||
-                  !props.connected ||
-                  !props.chatAllowed
-                }
-                onPress={() => void send()}
-                style={[
-                  styles.send,
-                  { backgroundColor: palette.primary },
-                  (!draft.trim() ||
-                    props.sending ||
-                    !props.connected ||
-                    !props.chatAllowed) &&
-                    styles.disabled,
-                ]}
-              >
-                {props.sending ? (
-                  <ActivityIndicator color={colors.white} size="small" />
-                ) : (
-                  <Send size={20} color={colors.white} />
-                )}
-              </Pressable>
-            </View>
-          </View>
+          <CallChatPane
+            props={props}
+            list={list}
+            draft={draft}
+            setDraft={setDraft}
+            send={send}
+          />
         ) : (
           <View style={StyleSheet.absoluteFill}>
             {props.remoteVideo}
@@ -264,107 +160,132 @@ export function ConsultationCall(props: ConsultationCallProps) {
             ) : null}
           </View>
         )}
-        <FloatingVideo
-          width={chat ? 132 : 104}
-          height={chat ? 172 : 140}
+        <CallVideoPreview
+          chat={chat}
           frame={frame}
-        >
-          <Pressable
-            accessibilityRole={chat ? "button" : undefined}
-            accessibilityLabel={
-              chat ? "Return to full-screen video" : undefined
-            }
-            accessible={chat}
-            disabled={!chat}
-            onPress={() => setChat(false)}
-            style={styles.video}
-          >
-            <View pointerEvents="none" style={styles.video}>
-              {chat ? props.remoteVideo : props.localVideo}
-            </View>
-          </Pressable>
-          {chat ? (
-            <View pointerEvents="none" style={styles.tinySelf}>
-              {props.localVideo}
-            </View>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Flip your camera"
-            disabled={
-              !props.cameraEnabled || props.deviceBusy || !props.connected
-            }
-            onPress={props.onFlipCamera}
-            style={[
-              styles.flip,
-              (!props.cameraEnabled || props.deviceBusy) && styles.disabled,
-            ]}
-          >
-            <SwitchCamera size={18} color={colors.white} />
-          </Pressable>
-        </FloatingVideo>
+          setChat={setChat}
+          props={props}
+        />
       </View>
       <View
         style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}
       >
-        <View style={styles.controls}>
-          {control(
-            props.cameraEnabled ? "Turn camera off" : "Turn camera on",
-            props.cameraEnabled ? (
-              <Camera size={23} color={palette.primary} />
-            ) : (
-              <CameraOff size={23} color={colors.white} />
-            ),
-            props.onCamera,
-            !props.cameraEnabled,
-            false,
-            props.deviceBusy || !props.connected
-          )}
-          {control(
-            props.microphoneEnabled ? "Mute microphone" : "Unmute microphone",
-            props.microphoneEnabled ? (
-              <Mic size={23} color={palette.primary} />
-            ) : (
-              <MicOff size={23} color={colors.white} />
-            ),
-            props.onMicrophone,
-            !props.microphoneEnabled,
-            false,
-            props.deviceBusy || !props.connected
-          )}
-          {control(
-            chat ? "Close consultation chat" : "Open consultation chat",
-            <View>
-              <MessageCircle
-                size={23}
-                color={chat ? colors.white : palette.primary}
-              />
-              {!chat && unread > 0 ? (
-                <View
-                  style={[styles.badge, { backgroundColor: palette.primary }]}
-                >
-                  <Text variant="caption" style={styles.badgeText}>
-                    {unread > 9 ? "9+" : unread}
-                  </Text>
-                </View>
-              ) : null}
-            </View>,
-            () => {
-              setChat((value) => !value);
-              setUnread(0);
-            },
-            chat
-          )}
-          {control(
-            "End call",
-            <PhoneOff size={23} color={colors.white} />,
-            props.onEnd,
-            false,
-            true
-          )}
-        </View>
+        <CallControls
+          control={control}
+          props={props}
+          palette={palette}
+          chat={chat}
+          unread={unread}
+          setChat={setChat}
+          setUnread={setUnread}
+        />
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+function CallChatPane({
+  props,
+  list,
+  draft,
+  setDraft,
+  send,
+}: {
+  props: ConsultationCallProps;
+  list: RefObject<FlatList<CallMessage> | null>;
+  draft: string;
+  setDraft: (value: string) => void;
+  send: () => Promise<void>;
+}) {
+  const { theme, identityId } = props;
+  const palette = colors[theme];
+  const ownBubble = useMemo(
+    () => [
+      styles.bubble,
+      { alignSelf: "flex-end" as const, backgroundColor: palette.surface },
+    ],
+    [palette.surface]
+  );
+  const receivedBubble = useMemo(() => [styles.bubble, styles.received], []);
+  const messageStyle = useMemo(
+    () => [styles.message, { color: palette.text }],
+    [palette.text]
+  );
+  const renderMessage = useCallback(
+    ({ item }: { item: CallMessage }) => (
+      <View style={item.sender_id === identityId ? ownBubble : receivedBubble}>
+        <Text variant="body" style={messageStyle}>
+          {item.body}
+        </Text>
+        <Text variant="caption" style={styles.time}>
+          {new Date(item.created_at).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </Text>
+      </View>
+    ),
+    [identityId, messageStyle, ownBubble, receivedBubble]
+  );
+
+  return (
+    <View style={styles.thread}>
+      <FlatList
+        ref={list}
+        data={props.messages ?? []}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.messages}
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={() =>
+          list.current?.scrollToEnd({ animated: false })
+        }
+        renderItem={renderMessage}
+        ListEmptyComponent={
+          <Text variant="body" style={styles.empty}>
+            Messages shared during this consultation appear here.
+          </Text>
+        }
+      />
+      <View style={styles.composer}>
+        <Input
+          accessibilityLabel="Consultation message"
+          placeholder={"Type a message…"}
+          value={draft}
+          onChangeText={setDraft}
+          multiline
+          maxLength={2000}
+          editable={props.chatAllowed && props.connected && !props.sending}
+          containerStyle={styles.input}
+          style={styles.inputText}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          disabled={
+            !draft.trim() ||
+            props.sending ||
+            !props.connected ||
+            !props.chatAllowed
+          }
+          onPress={() => void send()}
+          style={[
+            styles.send,
+            { backgroundColor: palette.primary },
+            (!draft.trim() ||
+              props.sending ||
+              !props.connected ||
+              !props.chatAllowed) &&
+              styles.disabled,
+          ]}
+        >
+          {props.sending ? (
+            <ActivityIndicator color={colors.white} size="small" />
+          ) : (
+            <Send size={20} color={colors.white} />
+          )}
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -498,3 +419,197 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.semibold,
   },
 });
+
+function CallHeader({
+  insets,
+  palette,
+  props,
+  name,
+  chat,
+  setChat,
+}: {
+  insets: import("react-native-safe-area-context").EdgeInsets;
+  palette: (typeof colors)[ConsultationCallProps["theme"]];
+  props: ConsultationCallProps;
+  name: string;
+  chat: boolean;
+  setChat: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+}) {
+  return (
+    <View
+      style={[
+        styles.header,
+        { paddingTop: insets.top + 8, backgroundColor: palette.primary },
+      ]}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Leave call screen"
+        onPress={props.onBack}
+        style={styles.headerButton}
+      >
+        <ChevronLeft size={24} color={colors.white} />
+      </Pressable>
+      <View style={styles.heading}>
+        <Text variant="body" numberOfLines={1} style={styles.name}>
+          {name}
+        </Text>
+        <Text
+          variant="body"
+          style={styles.status}
+          accessibilityLiveRegion="polite"
+        >
+          {props.notice
+            ? props.notice
+            : props.connected
+              ? chat
+                ? "In-call chat"
+                : "Video consultation"
+              : "Connecting…"}
+        </Text>
+      </View>
+      {chat ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close chat and return to video"
+          onPress={() => setChat(false)}
+          style={styles.headerButton}
+        >
+          <X size={22} color={colors.white} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+function CallVideoPreview({
+  chat,
+  frame,
+  setChat,
+  props,
+}: {
+  chat: boolean;
+  frame: { width: number; height: number };
+  setChat: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+  props: ConsultationCallProps;
+}) {
+  return (
+    <FloatingVideo
+      width={chat ? 132 : 104}
+      height={chat ? 172 : 140}
+      frame={frame}
+    >
+      <Pressable
+        accessibilityRole={chat ? "button" : undefined}
+        accessibilityLabel={chat ? "Return to full-screen video" : undefined}
+        accessible={chat}
+        disabled={!chat}
+        onPress={() => setChat(false)}
+        style={styles.video}
+      >
+        <View pointerEvents="none" style={styles.video}>
+          {chat ? props.remoteVideo : props.localVideo}
+        </View>
+      </Pressable>
+      {chat ? (
+        <View pointerEvents="none" style={styles.tinySelf}>
+          {props.localVideo}
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Flip your camera"
+        disabled={!props.cameraEnabled || props.deviceBusy || !props.connected}
+        onPress={props.onFlipCamera}
+        style={[
+          styles.flip,
+          (!props.cameraEnabled || props.deviceBusy) && styles.disabled,
+        ]}
+      >
+        <SwitchCamera size={18} color={colors.white} />
+      </Pressable>
+    </FloatingVideo>
+  );
+}
+
+function CallControls({
+  control,
+  props,
+  palette,
+  chat,
+  unread,
+  setChat,
+  setUnread,
+}: {
+  control: (
+    label: string,
+    icon: ReactNode,
+    onPress: () => void,
+    active?: boolean,
+    danger?: boolean,
+    disabled?: boolean
+  ) => import("react").JSX.Element;
+  props: ConsultationCallProps;
+  palette: (typeof colors)[ConsultationCallProps["theme"]];
+  chat: boolean;
+  unread: number;
+  setChat: import("react").Dispatch<import("react").SetStateAction<boolean>>;
+  setUnread: import("react").Dispatch<import("react").SetStateAction<number>>;
+}) {
+  return (
+    <View style={styles.controls}>
+      {control(
+        props.cameraEnabled ? "Turn camera off" : "Turn camera on",
+        props.cameraEnabled ? (
+          <Camera size={23} color={palette.primary} />
+        ) : (
+          <CameraOff size={23} color={colors.white} />
+        ),
+        props.onCamera,
+        !props.cameraEnabled,
+        false,
+        props.deviceBusy || !props.connected
+      )}
+      {control(
+        props.microphoneEnabled ? "Mute microphone" : "Unmute microphone",
+        props.microphoneEnabled ? (
+          <Mic size={23} color={palette.primary} />
+        ) : (
+          <MicOff size={23} color={colors.white} />
+        ),
+        props.onMicrophone,
+        !props.microphoneEnabled,
+        false,
+        props.deviceBusy || !props.connected
+      )}
+      {control(
+        chat ? "Close consultation chat" : "Open consultation chat",
+        <View>
+          <MessageCircle
+            size={23}
+            color={chat ? colors.white : palette.primary}
+          />
+          {!chat && unread > 0 ? (
+            <View style={[styles.badge, { backgroundColor: palette.primary }]}>
+              <Text variant="caption" style={styles.badgeText}>
+                {unread > 9 ? "9+" : unread}
+              </Text>
+            </View>
+          ) : null}
+        </View>,
+        () => {
+          setChat((value) => !value);
+          setUnread(0);
+        },
+        chat
+      )}
+      {control(
+        "End call",
+        <PhoneOff size={23} color={colors.white} />,
+        props.onEnd,
+        false,
+        true
+      )}
+    </View>
+  );
+}

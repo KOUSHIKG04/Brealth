@@ -78,10 +78,12 @@ test("reschedule cutoff selections preserve exact saved minutes and the seven-da
   assert.ok(render(0, true).every((control) => control.props.disabled));
 });
 
-const scheduleContracts = load(
-  "../../../packages/contracts/src/doctor-schedule.ts",
-  { zod: { z: require("zod") } }
-);
+const scheduleContracts = {
+  ...load("../../../packages/contracts/src/doctor-schedule.ts", {
+    zod: { z: require("zod") },
+  }),
+  ...load("../../../packages/contracts/src/utils/dates.ts", {}),
+};
 
 vm.runInNewContext(
   ts.transpileModule(
@@ -339,6 +341,7 @@ function scheduleView({
   }
   const mocks = {
     react: {
+      useImperativeHandle: () => {},
       useState: (initial) => {
         const i = cursor++;
         if (!(i in state))
@@ -477,7 +480,22 @@ function scheduleView({
       if (Array.isArray(node)) return node.forEach(walk);
       if (!node || typeof node !== "object") return;
       nodes.push(node);
-      walk(node.props?.children);
+      if (
+        [
+          "ScheduleWorkplaceSelection",
+          "ScheduleAssociationNotice",
+          "ScheduleAppointmentSettings",
+          "ScheduleAdvancedSettings",
+          "SchedulePublishing",
+          "ScheduleApprovalNotices",
+          "ScheduleAutoAcceptControls",
+          "ScheduleAvailabilityOptions",
+          "ScheduleDurationSettings",
+          "ScheduleClinicCapacity",
+        ].includes(node.type?.name)
+      )
+        walk(node.type(node.props));
+      else walk(node.props?.children);
       walk(node.props?.footer);
     }
     walk(exports.ScheduleScreen({ mode: "clinic" }));
@@ -649,6 +667,14 @@ function nodes(tree) {
   if (!tree) return [];
   if (Array.isArray(tree)) return tree.flatMap(nodes);
   if (typeof tree !== "object") return [];
+  if (
+    [
+      "SchedulePublishing",
+      "ScheduleApprovalNotices",
+      "ScheduleConflictActions",
+    ].includes(tree.type?.name)
+  )
+    return [tree, ...nodes(tree.type(tree.props))];
   return [tree, ...nodes(tree.props?.children), ...nodes(tree.props?.footer)];
 }
 
@@ -701,7 +727,11 @@ for (const mode of ["clinic", "online", "home"]) {
       "../src/features/schedule/screens/ScheduleScreen.tsx",
       {
         ...base,
-        react: { useState: (value) => [value, () => {}], useEffect() {} },
+        react: {
+          useState: (value) => [value, () => {}],
+          useEffect() {},
+          useImperativeHandle() {},
+        },
         "lucide-react-native": { Calendar: "Calendar", Check: "Check" },
         "../../../components/DatePicker": { DatePicker: "DatePicker" },
         "../components/NumberSetting": { NumberSetting: "NumberSetting" },
@@ -776,7 +806,6 @@ test("an embedded service editor is a page section with its own publish bar and 
   for (const hasChanges of [false, true]) {
     const state = [];
     let cursor = 0;
-    const effects = [];
     const { ScheduleScreen } = load(
       "../src/features/schedule/screens/ScheduleScreen.tsx",
       {
@@ -787,7 +816,9 @@ test("an embedded service editor is a page section with its own publish bar and 
             if (!(i in state)) state[i] = initial;
             return [state[i], (next) => (state[i] = next)];
           },
-          useEffect: (effect) => effects.push(effect),
+          useImperativeHandle: (ref, createHandle) => {
+            if (ref) ref.current = createHandle();
+          },
         },
         "lucide-react-native": { Calendar: "Calendar", Check: "Check" },
         "../../../components/DatePicker": { DatePicker: "DatePicker" },
@@ -827,12 +858,12 @@ test("an embedded service editor is a page section with its own publish bar and 
         },
       }
     );
-    const reported = [];
+    const editor = { current: null };
     const tree = nodes(
       ScheduleScreen({
         mode: "online",
         embedded: true,
-        onChangesChange: (value) => reported.push(value),
+        ref: editor,
       })
     );
     // A section of the Manage Schedule page: no screen, its own publish bar.
@@ -847,8 +878,7 @@ test("an embedded service editor is a page section with its own publish bar and 
       )
     );
     assert.equal(tree.filter((node) => node.props?.publishLabel).length, 1);
-    effects.forEach((effect) => effect());
-    assert.deepEqual(reported, [hasChanges]);
+    assert.equal(editor.current.hasUnpublishedChanges(), hasChanges);
   }
 });
 
@@ -942,7 +972,11 @@ test("Doctor pause uses the keyboard-safe dialog and requires a reason before se
       : node && typeof node === "object"
         ? [
             node,
-            ...flatten(node.props?.children),
+            ...flatten(
+              node.type?.name === "ScheduleConflictActions"
+                ? node.type(node.props)
+                : node.props?.children
+            ),
             ...flatten(node.props?.actions),
           ]
         : [];
@@ -1021,6 +1055,7 @@ function hookHarness() {
   const state = [];
   let cursor = 0;
   const effects = [];
+  let cleanups = [];
   return {
     react: {
       useState(initial) {
@@ -1047,8 +1082,11 @@ function hookHarness() {
       cursor = 0;
       effects.length = 0;
       const result = fn();
-      effects.forEach((effect) => effect());
+      cleanups = effects.map((effect) => effect());
       return result;
+    },
+    unmount() {
+      cleanups.forEach((cleanup) => cleanup?.());
     },
   };
 }
@@ -1133,12 +1171,14 @@ test("publishing goes through a review pop-up that lists the changes", () => {
 test("leaving with unpublished edits asks before discarding them", () => {
   const harness = hookHarness();
   const listeners = [];
+  const removed = [];
   const dispatched = [];
   const navigation = {
     addListener: (name, fn) => {
       listeners.push({ name, fn });
       return () => {};
     },
+    removeListener: (name, fn) => removed.push({ name, fn }),
     dispatch: (action) => dispatched.push(action),
   };
   const { useDiscardChangesPrompt } = load(
@@ -1168,6 +1208,8 @@ test("leaving with unpublished edits asks before discarding them", () => {
   });
   harness.run(() => useDiscardChangesPrompt(true)).discard();
   assert.deepEqual(dispatched, [{ type: "GO_BACK" }]);
+  harness.unmount();
+  assert.deepEqual(removed, [listeners.at(-1)]);
 });
 
 test("shift rotation decisions get readable in-app titles and messages", () => {

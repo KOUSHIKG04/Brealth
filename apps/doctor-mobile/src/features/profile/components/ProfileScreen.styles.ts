@@ -17,11 +17,7 @@ export const styles = StyleSheet.create({
     height: 72,
     borderRadius: 36,
     backgroundColor: palette.white,
-    elevation: 3,
-    shadowColor: palette.text,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 4,
+    boxShadow: `0px 2px 4px ${palette.text}24`,
   },
   avatar: {
     width: 72,

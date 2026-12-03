@@ -9,6 +9,8 @@ const fs = require("node:fs"),
 
 function picker(sourcePath) {
   const cameras = [];
+  const timers = new Map();
+  let timerId = 0;
   const updates = [],
     exports = {};
   const jsx = (type, props) => ({ type, props: props || {} });
@@ -94,6 +96,8 @@ function picker(sourcePath) {
     "../../../services/supabase": { supabase: null },
     "../../services/supabase": { supabase: null },
     "@startup/contracts": {
+      uniqueMapAttributions: () => [],
+      mapAttributionKey: () => "",
       mapPlaceSchema: {
         safeParse: (value) => ({ success: Boolean(value), data: value }),
       },
@@ -118,17 +122,6 @@ function picker(sourcePath) {
     "../savedLocationDisplay": { formatGeocodedAddress() {} },
     "../../features/locations/locationDisplay": { formatGeocodedAddress() {} },
   };
-  const source = fs.readFileSync(
-    path.resolve(__dirname, "../../..", sourcePath),
-    "utf8"
-  );
-  const code = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      jsx: ts.JsxEmit.ReactJSX,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
   function load(file) {
     const result = {};
     const code = ts.transpileModule(fs.readFileSync(file, "utf8"), {
@@ -142,20 +135,42 @@ function picker(sourcePath) {
       exports: result,
       require: (name) => {
         if (name in mocks) return mocks[name];
-        if (sourcePath.startsWith("apps/patient-mobile/")) {
-          if (name.endsWith("/services/resolveAddress"))
-            return { resolvePatientAddress() {} };
-          if (name.endsWith("/stores/locationDraft"))
-            return { useLocationDraft: (select) => select({ choose() {} }) };
-          if (name.startsWith(".")) {
-            const target = path.resolve(path.dirname(file), name);
-            return load([target + ".ts", target + ".tsx"].find(fs.existsSync));
-          }
+        if (name.endsWith("/services/resolveAddress"))
+          return {
+            resolvePatientAddress() {},
+            resolveDoctorAddress() {},
+            resolveDriverAddress() {},
+          };
+        if (name.endsWith("/services/deviceLocation"))
+          return { getDoctorDeviceLocation() {} };
+        if (name.endsWith("/stores/clinicLocationDraft"))
+          return {
+            useClinicLocationDraft: (select) => select({ choose() {} }),
+          };
+        if (name.endsWith("/stores/locationDraft"))
+          return {
+            useLocationDraft: (select) => select({ choose() {} }),
+            useDriverLocationDraft: (select) => select({ choose() {} }),
+          };
+        if (name.endsWith("/stores/savedLocationDraft"))
+          return { useLocationDraft: (select) => select({ choose() {} }) };
+        if (name.startsWith(".")) {
+          const target = path.resolve(path.dirname(file), name);
+          const modulePath = [target + ".ts", target + ".tsx"].find(
+            fs.existsSync
+          );
+          if (modulePath) return load(modulePath);
         }
         throw Error(name);
       },
-      setTimeout,
-      clearTimeout,
+      setTimeout(callback) {
+        const id = ++timerId;
+        timers.set(id, callback);
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
       Promise,
       Error,
     });
@@ -167,11 +182,18 @@ function picker(sourcePath) {
     if (!n || typeof n !== "object") return;
     if (Array.isArray(n)) return n.forEach(walk);
     nodes.push(n);
-    walk(n.props?.children);
+    if (n.type?.name === "LocationPickerView") walk(n.type(n.props));
+    else walk(n.props?.children);
   }
   walk(exports.default());
   return {
     updates,
+    settleCamera() {
+      for (const [id, callback] of timers) {
+        timers.delete(id);
+        callback();
+      }
+    },
     cameras,
     map: nodes.find((n) => n.type === "GoogleMapView"),
     frame: nodes.find((n) => n.props.onTouchStart),
@@ -230,9 +252,11 @@ for (const [label, sourcePath] of [
       p.frame.props.onTouchStart();
       const event = { coordinates: { latitude: 12.902, longitude: 77.502 } };
       p.map.props.onCameraMove(event);
+      p.settleCamera();
       const count = p.updates.length;
       assert.ok(count > 0);
       for (let i = 0; i < 100; i++) p.map.props.onCameraMove(event);
+      p.settleCamera();
       assert.equal(p.updates.length, count);
     }
   );

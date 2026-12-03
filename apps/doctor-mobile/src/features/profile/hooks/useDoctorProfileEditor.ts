@@ -1,6 +1,6 @@
 import { userErrorMessage } from "@startup/contracts";
 import { emptyPersonalAddress } from "../utils/personalAddressConstants";
-import { type DoctorPersonalAddressInput } from "@startup/contracts";
+import { usePersonalAddress } from "./usePersonalAddress";
 import { getMyDoctorPersonalAddress } from "@startup/data-access";
 import { useToastFeedback } from "@startup/mobile-ui";
 import { useEffect, useState } from "react";
@@ -37,8 +37,27 @@ export function useDoctorProfileEditor() {
     queryFn: () => getMyDoctorPersonalAddress(supabase!),
     enabled: Boolean(supabase && sessionProfile?.doctor?.id),
   });
-  const [personalAddress, setPersonalAddress] =
-    useState<DoctorPersonalAddressInput>(emptyPersonalAddress);
+  const ownedClinics =
+    profile.data?.facilities.filter(
+      (f) => f.active && f.facility_kind === "clinic" && f.can_edit_clinic
+    ) ?? [];
+  const clinic = ownedClinics.length === 1 ? ownedClinics[0] : undefined;
+  const clinicAddress = clinic
+    ? {
+        ...emptyPersonalAddress,
+        building: clinic.address.slice(0, 160),
+        street: clinic.address.slice(160, 360),
+        instructions: clinic.address.slice(360),
+        locality: clinic.locality ?? "",
+        city: clinic.city ?? "",
+        state: clinic.state ?? "",
+        pincode: clinic.pincode ?? "",
+        latitude: clinic.latitude ?? null,
+        longitude: clinic.longitude ?? null,
+      }
+    : undefined;
+  const { personalAddress, setPersonalAddress, sameAsClinic, setSameAsClinic } =
+    usePersonalAddress(clinicAddress);
   const [addressInitialized, setAddressInitialized] = useState(false);
   useEffect(() => {
     if (!addressQuery.isSuccess || addressInitialized) return;
@@ -56,18 +75,18 @@ export function useDoctorProfileEditor() {
         longitude: a.longitude,
       });
     setAddressInitialized(true);
-  }, [addressQuery.isSuccess, addressQuery.data, addressInitialized]);
+  }, [
+    addressQuery.isSuccess,
+    addressQuery.data,
+    addressInitialized,
+    setPersonalAddress,
+  ]);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
   const [qualification, setQualification] = useState("");
   const [languages, setLanguages] = useState("");
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState("");
-  const ownedClinics =
-    profile.data?.facilities.filter(
-      (f) => f.active && f.facility_kind === "clinic" && f.can_edit_clinic
-    ) ?? [];
-  const clinic = ownedClinics.length === 1 ? ownedClinics[0] : undefined;
   useToastFeedback({ error });
 
   useEffect(() => {
@@ -147,7 +166,9 @@ export function useDoctorProfileEditor() {
     initialized,
     error,
     setError,
-    clinic,
+    clinicAddress,
+    sameAsClinic,
+    setSameAsClinic,
     save,
     submitQualification,
   };

@@ -223,34 +223,7 @@ export default function SelectLocationScreen() {
     setBusy(true);
     setPendingAction(`choose:${location.id}`);
     try {
-      if (location.latitude === null || location.longitude === null) {
-        if (await canGeocodeAddress()) {
-          const [point] = await Location.geocodeAsync(
-            formatSavedLocation(location)
-          ).catch(() => []);
-          if (point)
-            await saveMyPatientLocation(
-              supabase,
-              {
-                label: location.label,
-                kind: location.kind,
-                building: location.building || undefined,
-                street: location.street || undefined,
-                locality: location.locality || undefined,
-                city: location.city || undefined,
-                state: location.state || undefined,
-                pincode: location.pincode || undefined,
-                instructions: location.instructions || undefined,
-                use_account_details: location.use_account_details,
-                receiver_name: location.receiver_name || undefined,
-                receiver_phone: location.receiver_phone || undefined,
-                latitude: point.latitude,
-                longitude: point.longitude,
-              },
-              location.id
-            );
-        }
-      }
+      await ensureSavedAddressCoordinates(supabase, location);
       await selectMyPatientLocation(supabase, location.id);
       await refresh();
       router.back();
@@ -296,34 +269,17 @@ export default function SelectLocationScreen() {
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.searchRow}>
-            <Input
-              variant="unstyled"
-              accessibilityLabel="Search an area or address"
-              value={search}
-              onChangeText={(value) => {
-                searchVersion.current += 1;
-                setSearch(value);
-                setMatches([]);
-              }}
-              onSubmitEditing={() => void searchPlaces()}
-              returnKeyType="search"
-              placeholder="Search an area or address"
-              placeholderTextColor="#888C94"
-              style={styles.searchInput}
-            />
-            <Button
-              loading={pendingAction === "search"}
-              disabled={busy}
-              variant="ghost"
-              label="Search locations"
-              labelStyle={styles.actionText}
-              accessibilityLabel="Search locations"
-              onPress={() => void searchPlaces()}
-            >
-              <Search size={22} color="#69717A" />
-            </Button>
-          </View>
+          <AddressSearchInput
+            search={search}
+            onChangeText={(value) => {
+              searchVersion.current += 1;
+              setSearch(value);
+              setMatches([]);
+            }}
+            searchPlaces={searchPlaces}
+            loading={pendingAction === "search"}
+            busy={busy}
+          />
           <View style={styles.actions}>
             <Button
               loading={pendingAction === "current"}
@@ -349,186 +305,269 @@ export default function SelectLocationScreen() {
             />
           </View>
 
-          {matches.length ? (
-            <View style={styles.section}>
-              <Text variant="sectionHeading" style={styles.sectionTitle}>
-                SEARCH RESULTS
-              </Text>
-              <View style={styles.card}>
-                {matches.map((place) => (
-                  <Pressable
-                    key={
-                      place.mapPlace?.id ??
-                      JSON.stringify([
-                        place.latitude,
-                        place.longitude,
-                        place.addressLabel,
-                      ])
-                    }
-                    accessibilityRole="button"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/pick-location",
-                        params: {
-                          latitude: String(place.latitude),
-                          longitude: String(place.longitude),
-                          ...(place.mapPlace
-                            ? { place: JSON.stringify(place.mapPlace) }
-                            : {}),
-                        },
-                      })
-                    }
-                    style={styles.placeRow}
-                  >
-                    <MapPin size={20} color={colors.patient.primary} />
-                    <Text
-                      variant="body"
-                      style={styles.placeText}
-                      numberOfLines={2}
-                      ellipsizeMode="tail"
-                    >
-                      {place.addressLabel}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-              {matches.some((place) => place.mapPlace) ? (
-                <Text variant="label" style={styles.helper}>
-                  Google Maps
-                </Text>
-              ) : null}
-              {uniqueMapAttributions(
-                matches.flatMap((place) => place.mapPlace?.attributions ?? [])
-              ).map((attribution) => (
-                <Text
-                  variant="label"
-                  key={mapAttributionKey(attribution)}
-                  style={styles.helper}
-                >
-                  {attribution.provider}
-                </Text>
-              ))}
-            </View>
-          ) : null}
-          <View style={styles.section}>
-            <Text variant="sectionHeading" style={styles.sectionTitle}>
-              Saved Addresses
-            </Text>
-            {locations.isLoading ? (
-              <ActivityIndicator color={colors.patient.primary} />
-            ) : null}
-            {locations.data?.length === 0 ? (
-              <Text variant="label" style={styles.helper}>
-                No saved addresses yet. Add one or use your current location.
-              </Text>
-            ) : null}
-            {locations.data?.length ? (
-              <View style={styles.savedCards}>
-                {locations.data.map((location: SavedPatientLocation) => (
-                  <View
-                    key={location.id}
-                    style={[
-                      styles.savedRow,
-                      location.selected && styles.selectedCard,
-                      menuId === location.id && styles.menuOpenRow,
-                    ]}
-                  >
-                    <Button
-                      loading={pendingAction === `choose:${location.id}`}
-                      disabled={busy}
-                      variant="ghost"
-                      label="Select address"
-                      labelStyle={styles.actionText}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Select ${location.label}`}
-                      onPress={() => void choose(location)}
-                      style={styles.savedBody}
-                    >
-                      <View style={styles.iconBox}>
-                        {location.kind === "house" ? (
-                          <House size={24} color={colors.patient.text} />
-                        ) : (
-                          <MapPin size={24} color={colors.patient.text} />
-                        )}
-                        {distanceToSavedLocation(devicePosition, location) ? (
-                          <Text variant="body" style={styles.distance}>
-                            {distanceToSavedLocation(devicePosition, location)}
-                          </Text>
-                        ) : null}
-                      </View>
-                      <View style={styles.savedText}>
-                        <View style={styles.labelRow}>
-                          <Text
-                            variant="body"
-                            style={styles.name}
-                            numberOfLines={1}
-                            ellipsizeMode="tail"
-                          >
-                            {location.label}
-                          </Text>
-                          {location.selected ? (
-                            <Text variant="body" style={styles.selected}>
-                              Selected
-                            </Text>
-                          ) : null}
-                        </View>
-                        <Text
-                          variant="body"
-                          style={styles.address}
-                          numberOfLines={1}
-                          ellipsizeMode="tail"
-                        >
-                          {formatSavedLocation(location) || "GPS location"}
-                        </Text>
-                      </View>
-                    </Button>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`More options for ${location.label}`}
-                      style={styles.moreButton}
-                      onPress={() =>
-                        setMenuId(menuId === location.id ? null : location.id)
-                      }
-                      hitSlop={12}
-                    >
-                      <MoreVertical size={22} color={colors.patient.text} />
-                    </Pressable>
-                    {menuId === location.id ? (
-                      <View style={styles.menu}>
-                        <Button
-                          label="Edit address"
-                          variant="ghost"
-                          labelStyle={styles.menuText}
-                          accessibilityRole="button"
-                          disabled={busy}
-                          style={styles.menuAction}
-                          onPress={() => {
-                            setMenuId(null);
-                            router.push({
-                              pathname: "/address-details",
-                              params: { id: location.id },
-                            });
-                          }}
-                        />
-                        <Button
-                          loading={pendingAction === `remove:${location.id}`}
-                          disabled={busy}
-                          variant="ghost"
-                          label="Delete address"
-                          labelStyle={styles.menuText}
-                          style={styles.menuAction}
-                          accessibilityRole="button"
-                          onPress={() => void remove(location)}
-                        />
-                      </View>
-                    ) : null}
-                  </View>
-                ))}
-              </View>
-            ) : null}
-          </View>
+          <AddressSearchResults matches={matches} />
+          <SavedAddresses
+            locations={locations.data}
+            loading={locations.isLoading}
+            busy={busy}
+            pendingAction={pendingAction}
+            menuId={menuId}
+            setMenuId={setMenuId}
+            devicePosition={devicePosition}
+            choose={choose}
+            remove={remove}
+          />
         </ScrollView>
       </SafeAreaView>
+    </View>
+  );
+}
+
+function AddressSearchInput({
+  search,
+  onChangeText,
+  searchPlaces,
+  loading,
+  busy,
+}: {
+  search: string;
+  onChangeText: (value: string) => void;
+  searchPlaces: () => Promise<void>;
+  loading: boolean;
+  busy: boolean;
+}) {
+  return (
+    <View style={styles.searchRow}>
+      <Input
+        variant="unstyled"
+        accessibilityLabel="Search an area or address"
+        value={search}
+        onChangeText={onChangeText}
+        onSubmitEditing={() => void searchPlaces()}
+        returnKeyType="search"
+        placeholder="Search an area or address"
+        placeholderTextColor="#888C94"
+        style={styles.searchInput}
+      />
+      <Button
+        loading={loading}
+        disabled={busy}
+        variant="ghost"
+        label="Search locations"
+        labelStyle={styles.actionText}
+        accessibilityLabel="Search locations"
+        onPress={() => void searchPlaces()}
+      >
+        <Search size={22} color="#69717A" />
+      </Button>
+    </View>
+  );
+}
+
+function AddressSearchResults({ matches }: { matches: Place[] }) {
+  if (!matches.length) return null;
+  return (
+    <View style={styles.section}>
+      <Text variant="sectionHeading" style={styles.sectionTitle}>
+        SEARCH RESULTS
+      </Text>
+      <View style={styles.card}>
+        {matches.map((place) => (
+          <Pressable
+            key={
+              place.mapPlace?.id ??
+              JSON.stringify([
+                place.latitude,
+                place.longitude,
+                place.addressLabel,
+              ])
+            }
+            accessibilityRole="button"
+            onPress={() =>
+              router.push({
+                pathname: "/pick-location",
+                params: {
+                  latitude: String(place.latitude),
+                  longitude: String(place.longitude),
+                  ...(place.mapPlace
+                    ? { place: JSON.stringify(place.mapPlace) }
+                    : {}),
+                },
+              })
+            }
+            style={styles.placeRow}
+          >
+            <MapPin size={20} color={colors.patient.primary} />
+            <Text
+              variant="body"
+              style={styles.placeText}
+              numberOfLines={2}
+              ellipsizeMode="tail"
+            >
+              {place.addressLabel}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+      {matches.some((place) => place.mapPlace) ? (
+        <Text variant="label" style={styles.helper}>
+          Google Maps
+        </Text>
+      ) : null}
+      {uniqueMapAttributions(
+        matches.flatMap((place) => place.mapPlace?.attributions ?? [])
+      ).map((attribution) => (
+        <Text
+          variant="label"
+          key={mapAttributionKey(attribution)}
+          style={styles.helper}
+        >
+          {attribution.provider}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function SavedAddresses({
+  locations,
+  loading,
+  busy,
+  pendingAction,
+  menuId,
+  setMenuId,
+  devicePosition,
+  choose,
+  remove,
+}: {
+  locations?: SavedPatientLocation[];
+  loading: boolean;
+  busy: boolean;
+  pendingAction: string | null;
+  menuId: string | null;
+  setMenuId: (id: string | null) => void;
+  devicePosition: { latitude: number; longitude: number } | null;
+  choose: (location: SavedPatientLocation) => Promise<void>;
+  remove: (location: SavedPatientLocation) => Promise<void>;
+}) {
+  return (
+    <View style={styles.section}>
+      <Text variant="sectionHeading" style={styles.sectionTitle}>
+        Saved Addresses
+      </Text>
+      {loading ? <ActivityIndicator color={colors.patient.primary} /> : null}
+      {locations?.length === 0 ? (
+        <Text variant="label" style={styles.helper}>
+          No saved addresses yet. Add one or use your current location.
+        </Text>
+      ) : null}
+      {locations?.length ? (
+        <View style={styles.savedCards}>
+          {locations.map((location: SavedPatientLocation) => {
+            const distance = distanceToSavedLocation(devicePosition, location);
+            return (
+              <View
+                key={location.id}
+                style={[
+                  styles.savedRow,
+                  location.selected && styles.selectedCard,
+                  menuId === location.id && styles.menuOpenRow,
+                ]}
+              >
+                <Button
+                  loading={pendingAction === `choose:${location.id}`}
+                  disabled={busy}
+                  variant="ghost"
+                  label="Select address"
+                  labelStyle={styles.actionText}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${location.label}`}
+                  onPress={() => void choose(location)}
+                  style={styles.savedBody}
+                >
+                  <View style={styles.iconBox}>
+                    {location.kind === "house" ? (
+                      <House size={24} color={colors.patient.text} />
+                    ) : (
+                      <MapPin size={24} color={colors.patient.text} />
+                    )}
+                    {distance ? (
+                      <Text variant="body" style={styles.distance}>
+                        {distance}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={styles.savedText}>
+                    <View style={styles.labelRow}>
+                      <Text
+                        variant="body"
+                        style={styles.name}
+                        numberOfLines={1}
+                        ellipsizeMode="tail"
+                      >
+                        {location.label}
+                      </Text>
+                      {location.selected ? (
+                        <Text variant="body" style={styles.selected}>
+                          Selected
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Text
+                      variant="body"
+                      style={styles.address}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {formatSavedLocation(location) || "GPS location"}
+                    </Text>
+                  </View>
+                </Button>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`More options for ${location.label}`}
+                  style={styles.moreButton}
+                  onPress={() =>
+                    setMenuId(menuId === location.id ? null : location.id)
+                  }
+                  hitSlop={12}
+                >
+                  <MoreVertical size={22} color={colors.patient.text} />
+                </Pressable>
+                {menuId === location.id ? (
+                  <View style={styles.menu}>
+                    <Button
+                      label="Edit address"
+                      variant="ghost"
+                      labelStyle={styles.menuText}
+                      accessibilityRole="button"
+                      disabled={busy}
+                      style={styles.menuAction}
+                      onPress={() => {
+                        setMenuId(null);
+                        router.push({
+                          pathname: "/address-details",
+                          params: { id: location.id },
+                        });
+                      }}
+                    />
+                    <Button
+                      loading={pendingAction === `remove:${location.id}`}
+                      disabled={busy}
+                      variant="ghost"
+                      label="Delete address"
+                      labelStyle={styles.menuText}
+                      style={styles.menuAction}
+                      accessibilityRole="button"
+                      onPress={() => void remove(location)}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -712,7 +751,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "#E2E6E7",
-    elevation: 6,
+    boxShadow: "0px 3px 12px rgba(0, 0, 0, 0.16)",
   },
   menuText: {
     color: colors.patient.text,
@@ -722,3 +761,37 @@ const styles = StyleSheet.create({
   },
   helper: { color: "#626870", fontFamily: fontFamilies.regular, fontSize: 14 },
 });
+
+async function ensureSavedAddressCoordinates(
+  client: NonNullable<typeof supabase>,
+  location: SavedPatientLocation
+) {
+  if (location.latitude === null || location.longitude === null) {
+    if (await canGeocodeAddress()) {
+      const [point] = await Location.geocodeAsync(
+        formatSavedLocation(location)
+      ).catch(() => []);
+      if (point)
+        await saveMyPatientLocation(
+          client,
+          {
+            label: location.label,
+            kind: location.kind,
+            building: location.building || undefined,
+            street: location.street || undefined,
+            locality: location.locality || undefined,
+            city: location.city || undefined,
+            state: location.state || undefined,
+            pincode: location.pincode || undefined,
+            instructions: location.instructions || undefined,
+            use_account_details: location.use_account_details,
+            receiver_name: location.receiver_name || undefined,
+            receiver_phone: location.receiver_phone || undefined,
+            latitude: point.latitude,
+            longitude: point.longitude,
+          },
+          location.id
+        );
+    }
+  }
+}

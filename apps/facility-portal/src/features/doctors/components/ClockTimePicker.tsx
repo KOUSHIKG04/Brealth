@@ -152,8 +152,15 @@ export function ClockTimePicker({
               );
             }}
             onPointerUp={(event) => {
-              event.currentTarget.releasePointerCapture(event.pointerId);
-              if (part === "hour") setPart("minute");
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+                if (part === "hour") setPart("minute");
+              }
+            }}
+            onPointerCancel={(event) => {
+              if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+                event.currentTarget.releasePointerCapture(event.pointerId);
+              }
             }}
             onKeyDown={(event) => {
               if (

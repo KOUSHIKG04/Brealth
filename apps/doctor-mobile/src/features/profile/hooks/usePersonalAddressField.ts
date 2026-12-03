@@ -1,37 +1,23 @@
 import type { PersonalAddressFieldProps } from "../types/personal-address-field";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useToast } from "@startup/mobile-ui";
-import { type DoctorPersonalAddressInput } from "@startup/contracts";
+import type { ChosenMapLocation } from "../../locations/types/location-draft";
 import { useMobileSession } from "../../../services/supabase";
 import { useLocationDraft } from "../../locations/stores/locationDraft";
 
 export function usePersonalAddressField({
   value,
   onChange,
-  clinicAddress,
-}: PersonalAddressFieldProps) {
-  const [sameAsClinic, setSameAsClinic] = useState(false);
-  const previousAddress = useRef(value);
-  const clinicKey = JSON.stringify(clinicAddress);
-  useEffect(() => {
-    if (!sameAsClinic) return;
-    if (!clinicKey) {
-      setSameAsClinic(false);
-      onChange(previousAddress.current);
-      return;
-    }
-    onChange(JSON.parse(clinicKey) as DoctorPersonalAddressInput);
-  }, [sameAsClinic, clinicKey, onChange]);
+}: Pick<PersonalAddressFieldProps, "value" | "onChange">) {
   const { profile } = useMobileSession();
   const [open, setOpen] = useState(false);
   const waitingForMap = useRef(false);
-  const chosen = useLocationDraft((state) => state.chosen);
-  const clear = useLocationDraft((state) => state.clear);
+  const clear = useLocationDraft.getState().clear;
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
-  useEffect(() => {
-    if (!waitingForMap.current || !chosen) return;
+  const applyChosenLocation = useEffectEvent((chosen: ChosenMapLocation) => {
+    if (!waitingForMap.current) return;
     waitingForMap.current = false;
     onChange({
       ...value,
@@ -45,7 +31,22 @@ export function usePersonalAddressField({
     });
     clear();
     setOpen(true);
-  }, [chosen, clear, onChange, value]);
+  });
+  useEffect(() => {
+    let mounted = true;
+    const unsubscribe = useLocationDraft.subscribe(({ chosen }) => {
+      if (!chosen || !waitingForMap.current) return;
+      // Consume the draft after the store finishes notifying listeners.
+      queueMicrotask(() => {
+        if (mounted && useLocationDraft.getState().chosen === chosen)
+          applyChosenLocation(chosen);
+      });
+    });
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, []);
   const set = (
     key: "building" | "street" | "locality" | "city" | "state" | "pincode",
     text: string
@@ -62,9 +63,6 @@ export function usePersonalAddressField({
     .join(", ");
 
   return {
-    sameAsClinic,
-    setSameAsClinic,
-    previousAddress,
     profile,
     open,
     setOpen,

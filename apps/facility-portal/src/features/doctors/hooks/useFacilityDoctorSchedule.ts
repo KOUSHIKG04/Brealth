@@ -28,11 +28,15 @@ import {
   publishPreviewedFacilityDoctorSchedule,
   previewFacilityDoctorSchedule,
 } from "../server/scheduleActions";
-import { initialSettings } from "../utils/facilityScheduleEditorConstants";
+import {
+  facilityScheduleFields,
+  initialSettings,
+} from "../utils/facilityScheduleEditorConstants";
 import {
   previewClocks,
   suggestConsultationDuration,
 } from "../utils/scheduleEditor";
+import { localDateKey } from "@startup/contracts";
 
 export function useFacilityDoctorSchedule({
   practiceId,
@@ -48,53 +52,21 @@ export function useFacilityDoctorSchedule({
   const result = schedule.data as
     Awaited<ReturnType<typeof loadFacilityDoctorSchedule>> | undefined;
   const saved = result?.ok ? result.settings : null;
-  const daysKey: "workingDays" | "onlineWorkingDays" | "homeWorkingDays" =
-    mode === "online"
-      ? "onlineWorkingDays"
-      : mode === "home"
-        ? "homeWorkingDays"
-        : "workingDays";
-  const startKey: "clinicStart" | "onlineStart" | "homeStart" =
-    mode === "online"
-      ? "onlineStart"
-      : mode === "home"
-        ? "homeStart"
-        : "clinicStart";
-  const endKey: "clinicEnd" | "onlineEnd" | "homeEnd" =
-    mode === "online" ? "onlineEnd" : mode === "home" ? "homeEnd" : "clinicEnd";
-  const durationKey: "slotMinutes" | "onlineSlotMinutes" | "homeSlotMinutes" =
-    mode === "online"
-      ? "onlineSlotMinutes"
-      : mode === "home"
-        ? "homeSlotMinutes"
-        : "slotMinutes";
-  const limitKey: "walkinDailyLimit" | "onlineDailyLimit" =
-    mode === "online" ? "onlineDailyLimit" : "walkinDailyLimit";
-  const feeKey: "clinicFeeMinor" | "onlineFeeMinor" | "homeFeeMinor" =
-    mode === "online"
-      ? "onlineFeeMinor"
-      : mode === "home"
-        ? "homeFeeMinor"
-        : "clinicFeeMinor";
+  const { daysKey, startKey, endKey, durationKey, limitKey, feeKey, feeLabel } =
+    facilityScheduleFields[mode];
   // base is the saved copy the edits started from (three-way merge base).
-  const [edits, setEdits] = useState<{
-    version: number;
-    base: DoctorScheduleSettings | null;
-    settings: DoctorScheduleSettings;
-  } | null>(null);
-  const savedSettings = saved ? preferencesToScheduleSettings(saved) : null;
-  const version = edits?.version ?? Number(saved?.row_version ?? 0);
-  const draft = edits?.settings ??
-    savedSettings ?? { ...initialSettings, [daysKey]: [] };
-  // In-person capacity is the app booking limit (within the time slots) plus
-  // the walk-in limit. Edits and publishing keep it consistent; the editor
-  // shows these values.
-  const publishable = mode === "clinic" ? withClinicCapacity(draft) : draft;
-  // Saved elsewhere while these edits are unsaved; merged on publish.
-  const remoteChanged =
-    edits !== null &&
-    saved !== null &&
-    Number(saved.row_version) > edits.version;
+  const [edits, setEdits] = useState<EditState | null>(null);
+  const {
+    savedSettings,
+    version,
+    draft,
+    publishable,
+    remoteChanged,
+    serviceDays,
+    duration,
+    timeBlocks,
+    suggestion,
+  } = prepareScheduleDraft(mode, saved, edits);
   const localTransition = useTransition();
   const [pending, startTransition] = transition ?? localTransition;
   const [conflict, setConflict] = useState<ScheduleChangePreview | null>(null);
@@ -108,31 +80,9 @@ export function useFacilityDoctorSchedule({
   );
   const [effectiveDate, setEffectiveDate] = useState("");
   const zone = result?.ok ? result.doctor.booking_timezone : undefined;
-  const today = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone || "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
+  const today = localDateKey(new Date(), zone || "Asia/Kolkata");
   const startsFrom =
     effectiveDate && effectiveDate >= today ? effectiveDate : today;
-  const serviceDays = draft[daysKey] ?? draft.workingDays;
-  const duration = draft[durationKey];
-  const blocksKey =
-    mode === "clinic"
-      ? "clinicTimeBlocks"
-      : mode === "online"
-        ? "onlineTimeBlocks"
-        : "homeTimeBlocks";
-  const timeBlocks = draft[blocksKey] ?? [
-    { start: draft[startKey] ?? "", end: draft[endKey] ?? "" },
-  ];
-  const suggestion = suggestConsultationDuration(
-    draft[startKey] ?? "",
-    draft[endKey] ?? "",
-    draft[limitKey],
-    timeBlocks
-  );
   const suggestedTimes = suggestedDuration
     ? timeBlocks.flatMap((block) =>
         previewClocks(block.start, block.end, suggestedDuration)
@@ -176,12 +126,6 @@ export function useFacilityDoctorSchedule({
       type: "error",
     });
   const fee = draft[feeKey];
-  const feeLabel =
-    mode === "clinic"
-      ? "Clinic Visit"
-      : mode === "online"
-        ? "Online Consultation"
-        : "Home Visit";
 
   const validate = () => {
     if (!serviceDays.length) return "Select at least one working day.";
@@ -205,11 +149,6 @@ export function useFacilityDoctorSchedule({
     return parsed.success
       ? null
       : (parsed.error.issues[0]?.message ?? "Check the schedule fields.");
-  };
-  type EditState = {
-    version: number;
-    base: DoctorScheduleSettings | null;
-    settings: DoctorScheduleSettings;
   };
   /**
    * Merges the draft onto a newer saved copy. Fields changed only elsewhere are
@@ -410,5 +349,55 @@ export function useFacilityDoctorSchedule({
       setEffectiveDate(date);
       persist({ effectiveFrom: date });
     },
+  };
+}
+
+type EditState = {
+  version: number;
+  base: DoctorScheduleSettings | null;
+  settings: DoctorScheduleSettings;
+};
+
+function prepareScheduleDraft(
+  mode: FacilityDoctorScheduleEditorProps["mode"],
+  saved: DoctorSchedulePreferences | null,
+  edits: EditState | null
+) {
+  const { daysKey, startKey, endKey, durationKey, limitKey, blocksKey } =
+    facilityScheduleFields[mode];
+  const savedSettings = saved ? preferencesToScheduleSettings(saved) : null;
+  const version = edits?.version ?? Number(saved?.row_version ?? 0);
+  const draft = edits?.settings ??
+    savedSettings ?? { ...initialSettings, [daysKey]: [] };
+  // In-person capacity is the app booking limit (within the time slots) plus
+  // the walk-in limit. Edits and publishing keep it consistent; the editor
+  // shows these values.
+  const publishable = mode === "clinic" ? withClinicCapacity(draft) : draft;
+  // Saved elsewhere while these edits are unsaved; merged on publish.
+  const remoteChanged =
+    edits !== null &&
+    saved !== null &&
+    Number(saved.row_version) > edits.version;
+  const serviceDays = draft[daysKey] ?? draft.workingDays;
+  const duration = draft[durationKey];
+  const timeBlocks = draft[blocksKey] ?? [
+    { start: draft[startKey] ?? "", end: draft[endKey] ?? "" },
+  ];
+  const suggestion = suggestConsultationDuration(
+    draft[startKey] ?? "",
+    draft[endKey] ?? "",
+    draft[limitKey],
+    timeBlocks
+  );
+  return {
+    savedSettings,
+    version,
+    draft,
+    publishable,
+    remoteChanged,
+    serviceDays,
+    duration,
+    timeBlocks,
+    suggestion,
   };
 }

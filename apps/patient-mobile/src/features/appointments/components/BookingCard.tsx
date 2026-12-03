@@ -150,45 +150,13 @@ export default function BookingCard({
               </Text>
             </View>
           </View>
-          {onMorePress || onPress ? (
-            <View style={styles.trailingActions}>
-              {onMorePress ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`More booking actions for ${appointment.doctorName}`}
-                  accessibilityState={{
-                    disabled: moreDisabled || moreLoading,
-                    busy: moreLoading,
-                  }}
-                  disabled={moreDisabled || moreLoading}
-                  onPress={(event) => {
-                    event.stopPropagation();
-                    onMorePress();
-                  }}
-                  style={({ pressed }) => [
-                    styles.moreButton,
-                    pressed && styles.pressed,
-                    moreDisabled && styles.disabled,
-                  ]}
-                >
-                  {moreLoading ? (
-                    <ActivityIndicator color={colors.white} size="small" />
-                  ) : (
-                    <EllipsisVertical color={colors.white} size={18} />
-                  )}
-                </Pressable>
-              ) : null}
-              {onPress ? (
-                <View style={styles.chevron}>
-                  <ChevronRight
-                    color={colors.patient.primaryDark}
-                    size={18}
-                    strokeWidth={2}
-                  />
-                </View>
-              ) : null}
-            </View>
-          ) : null}
+          <BookingCardActions
+            onMorePress={onMorePress}
+            onPress={onPress}
+            appointment={appointment}
+            moreDisabled={moreDisabled}
+            moreLoading={moreLoading}
+          />
         </View>
         <View style={styles.scheduleRow}>
           <View style={styles.schedule}>
@@ -330,3 +298,57 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.75 },
 });
+
+function BookingCardActions({
+  onMorePress,
+  onPress,
+  appointment,
+  moreDisabled,
+  moreLoading,
+}: {
+  onMorePress: (() => void) | undefined;
+  onPress: (() => void) | undefined;
+  appointment: import("../types/appointment").Appointment;
+  moreDisabled: boolean;
+  moreLoading: boolean;
+}) {
+  return onMorePress || onPress ? (
+    <View style={styles.trailingActions}>
+      {onMorePress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`More booking actions for ${appointment.doctorName}`}
+          accessibilityState={{
+            disabled: moreDisabled || moreLoading,
+            busy: moreLoading,
+          }}
+          disabled={moreDisabled || moreLoading}
+          onPress={(event) => {
+            event.stopPropagation();
+            onMorePress();
+          }}
+          style={({ pressed }) => [
+            styles.moreButton,
+            pressed && styles.pressed,
+            moreDisabled && styles.disabled,
+          ]}
+        >
+          {moreLoading ? (
+            <ActivityIndicator color={colors.white} size="small" />
+          ) : (
+            <EllipsisVertical color={colors.white} size={18} />
+          )}
+        </Pressable>
+      ) : null}
+      {onPress ? (
+        <View style={styles.chevron}>
+          <ChevronRight
+            color={colors.patient.primaryDark}
+            size={18}
+            strokeWidth={2}
+          />
+        </View>
+      ) : null}
+    </View>
+  ) : null;
+}
