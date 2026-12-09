@@ -1,3 +1,4 @@
+import Image from "next/image";
 import type { LoginPageProps } from "../types/login-page";
 import { LoginForm } from "../components/login-form";
 
@@ -7,11 +8,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     <main className="bg-muted grid min-h-screen place-items-center px-4 py-12">
       <div className="bg-card w-full max-w-md rounded-2xl p-8 shadow-sm">
         <div className="mb-8 flex items-center gap-3">
-          <span className="bg-primary text-primary-foreground grid size-10 place-items-center rounded-xl font-bold">
-            C
-          </span>
+          <Image
+            src="/brealth-icon.png"
+            alt=""
+            width={40}
+            height={40}
+            className="size-10 rounded-xl"
+            loading="eager"
+          />
           <div>
-            <p className="text-lg font-semibold">Clinzo</p>
+            <p className="text-lg font-semibold">Brealth</p>
             <p className="text-muted-foreground text-sm">Company Admin</p>
           </div>
         </div>

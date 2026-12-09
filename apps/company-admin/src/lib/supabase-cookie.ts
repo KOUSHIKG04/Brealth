@@ -1,1 +1,1 @@
-export const companyAdminAuthCookie = "clinzo-company-admin-auth";
+export const companyAdminAuthCookie = "brealth-company-admin-auth";

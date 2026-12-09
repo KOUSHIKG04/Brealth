@@ -1,5 +1,6 @@
 import { navigation } from "../../components/admin/utils/navigationConstants";
 import { LogOut } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { requireReviewer } from "@/lib/reviewer";
 import { signOut } from "@/features/auth/server";
@@ -18,11 +19,16 @@ export default async function AdminLayout({
       <aside className="bg-card border-b md:min-h-screen md:border-r md:border-b-0">
         <div className="flex items-center justify-between border-b px-5 py-5">
           <Link href="/" className="flex items-center gap-3">
-            <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-lg font-bold">
-              C
-            </span>
+            <Image
+              src="/brealth-icon.png"
+              alt=""
+              width={36}
+              height={36}
+              className="size-9 rounded-lg"
+              loading="eager"
+            />
             <span>
-              <strong className="block leading-tight">Clinzo</strong>
+              <strong className="block leading-tight">Brealth</strong>
               <span className="text-muted-foreground text-xs">
                 Company Admin
               </span>
