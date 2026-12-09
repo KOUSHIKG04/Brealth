@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 function storageKey(doctorId: string) {
-  return `clinzo-doctor-practice-${doctorId}`;
+  return `brealth-doctor-practice-${doctorId}`;
 }
 
 export async function getSelectedPracticeId(

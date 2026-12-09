@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "doctor-mobile",
+    "name": "Brealth Doctor",
     "slug": "doctor-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#008877",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -51,7 +51,9 @@
       ],
       [
         "expo-image-picker",
-        { "photosPermission": "Allow Clinzo Doctor to select a profile photo." }
+        {
+          "photosPermission": "Allow Brealth Doctor to select a profile photo."
+        }
       ],
       [
         "expo-location",
