@@ -477,7 +477,7 @@ running their own clinic publish directly and can end a rotation.
 
 Backend (`20261121100000_shift_rotations.sql`, applied 21 November 2026 after a
 rolled-back run of the migration plus `tests/smoke/shift-rotations.cli-smoke.sql`
-against the project): `clinzo.shift_plan`, one session per shift instance
+against the project): `brealth.shift_plan`, one session per shift instance
 (`session.shift_plan_id`, booked against the start date) so limits and the
 queue cover the whole shift, per-shift limits in the capacity functions, the
 nightly job extends plans, and activation stops the weekly schedule from the

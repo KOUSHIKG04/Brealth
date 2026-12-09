@@ -108,7 +108,7 @@ Source presence does not establish migration deployment.
 The recovery migration was deployed on 2026-10-24 with approval. Consultation
 billing is separately implemented in
 `20261024061251_appointment_razorpay_billing.sql`; its private appointment-specific
-tables do not reuse ambulance `clinzo.payment`/`fare_quote` foreign keys.
+tables do not reuse ambulance `brealth.payment`/`fare_quote` foreign keys.
 
 `process-payment` uses `withSupabase({ auth: "user" })` and verifies appointment
 access before exposing actions. `razorpay-webhook` uses `auth: "none"` with gateway

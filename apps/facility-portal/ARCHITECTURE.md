@@ -580,7 +580,7 @@ directory uses the full page width. Add new Doctor sits immediately left of sear
 and reuses the shadcn AddDoctorDialog. Successful invitations close the dialog,
 refresh the directory and invalidate the existing association-request query.
 
-Doctor Directory displays only the last hyphen-separated segment of the Clinzo ID;
+Doctor Directory displays only the last hyphen-separated segment of the Brealth ID;
 the full identifier remains in the data model for searching and backend operations.
 
 `FacilityDoctorScheduleDrawer` owns open state, local service selection and save

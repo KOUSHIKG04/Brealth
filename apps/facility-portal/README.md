@@ -39,7 +39,7 @@ incorrect imports, and `pnpm --filter facility-portal test:architecture` to test
    API configured, the owner can search an address, move the map, or tap a point, then confirm the pin;
    Geocoding then fills available address parts. The registration starts pending. Upload its
    registration certificate and operating
-   licence on that page; a Clinzo company reviewer approves the facility case.
+   licence on that page; a Brealth company reviewer approves the facility case.
    Existing staff memberships remain provisioned by an authorized administrator;
    public signup never grants a receptionist or admin role at another facility.
 4. Run `pnpm --filter facility-portal dev` from the repository root and open `/login`. A member
@@ -50,9 +50,9 @@ incorrect imports, and `pnpm --filter facility-portal test:architecture` to test
 At `/doctor-management`, a facility owner/admin sees doctors who selected that
 verified facility in the Doctor app and can accept or decline each request. The
 existing Add Doctor card can instead send an invitation to a doctor who has a
-Clinzo profile; that doctor accepts from Doctor App → Profile → Hospital Settings.
+Brealth profile; that doctor accepts from Doctor App → Profile → Hospital Settings.
 A link to the hospital practice becomes active only after both the facility-side
-acceptance and Clinzo's doctor credential verification. A doctor operating their
+acceptance and Brealth's doctor credential verification. A doctor operating their
 own clinic uses the separate solo-clinic onboarding path and needs company doctor
 document approval, not an unrelated hospital's approval. Changes are applied by
 `20261003050104_facility_doctor_association.sql` and

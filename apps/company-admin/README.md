@@ -33,12 +33,12 @@ with account as (
     and email_confirmed_at is not null
     and (banned_until is null or banned_until < now())
 ), linked as (
-  insert into clinzo.identity(issuer,subject,display_name)
+  insert into brealth.identity(issuer,subject,display_name)
   select 'supabase',id::text,'Company Reviewer' from account
   on conflict (issuer,subject) do update set display_name=excluded.display_name
   returning id
 )
-insert into clinzo.company_reviewer(identity_id)
+insert into brealth.company_reviewer(identity_id)
 select id from linked
 on conflict(identity_id) do update set active=true;
 commit;
@@ -49,12 +49,12 @@ The SQL inserts nothing if the Auth user is missing or unconfirmed. Check that e
 ```sql
 select u.email, r.active
 from auth.users u
-join clinzo.identity i on i.issuer = 'supabase' and i.subject = u.id::text
-join clinzo.company_reviewer r on r.identity_id = i.id
+join brealth.identity i on i.issuer = 'supabase' and i.subject = u.id::text
+join brealth.company_reviewer r on r.identity_id = i.id
 where lower(u.email) = lower('clinzoadmin@example.com');
 ```
 
-To change the password later on the disposable project, run `packages/database/tooling/set-disposable-reviewer-password.ps1 -KeyFromClipboard` after setting `TEST_PROJECT_REF=enjafragbcrrgaclwopd`; it prompts privately for the new password. Revoke access with `update clinzo.company_reviewer set active=false where identity_id=...` from trusted SQL. Company reviewer access is checked both in the Next.js route layout and the database RPCs.
+To change the password later on the disposable project, run `packages/database/tooling/set-disposable-reviewer-password.ps1 -KeyFromClipboard` after setting `TEST_PROJECT_REF=enjafragbcrrgaclwopd`; it prompts privately for the new password. Revoke access with `update brealth.company_reviewer set active=false where identity_id=...` from trusted SQL. Company reviewer access is checked both in the Next.js route layout and the database RPCs.
 
 Doctor evidence comes from `doctor-licenses`; driver evidence from `driver-evidence`; facility evidence from `facility-evidence`. All are private. Reviewers receive 60-second signed preview URLs only for paths in verification cases. Facility owners/admins submit a registration certificate and operating licence from the existing portal's Facility Verification route. The doctor and driver waiting screens show rejection reasons and link back to their existing submission flows.
 
