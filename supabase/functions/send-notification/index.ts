@@ -18,7 +18,7 @@ function notificationCopy(delivery: PushDelivery) {
   if (delivery.template_key.startsWith("verification.")) {
     const status = delivery.safe_parameters.status;
     return {
-      title: "Clinzo verification update",
+      title: "Brealth verification update",
       body:
         typeof status === "string"
           ? `Your verification status is ${status.replaceAll("_", " ")}.`
@@ -133,7 +133,7 @@ function notificationCopy(delivery: PushDelivery) {
           : "Your ambulance trip changed.",
     };
   }
-  return { title: "Clinzo update", body: "You have a new update in the app." };
+  return { title: "Brealth update", body: "You have a new update in the app." };
 }
 
 async function expoRequest(url: string, payload: unknown) {
