@@ -3,7 +3,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, HeartPulse } from "lucide-react";
+import Image from "next/image";
+import { ChevronRight } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -72,12 +73,19 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild tooltip={facilityName}>
               <Link href="/" onClick={() => setOpenMobile(false)}>
-                <div className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg">
-                  <HeartPulse className="size-4" />
-                </div>
+                <Image
+                  src="/brealth-icon.png"
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="aspect-square size-8 shrink-0 rounded-lg"
+                  loading="eager"
+                />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">{facilityName}</span>
-                  <span className="truncate text-xs">Facility portal</span>
+                  <span className="truncate text-xs">
+                    Brealth facility portal
+                  </span>
                 </div>
               </Link>
             </SidebarMenuButton>
