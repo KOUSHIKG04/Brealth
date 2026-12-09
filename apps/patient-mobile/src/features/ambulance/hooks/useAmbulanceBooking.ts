@@ -89,7 +89,7 @@ export function useAmbulanceBooking({
   });
   useToastFeedback({
     error: googleHospitals.isError
-      ? "Additional hospital search is unavailable. You can still choose a Clinzo hospital."
+      ? "Additional hospital search is unavailable. You can still choose a Brealth hospital."
       : "",
   });
   const bookings = useQuery({
@@ -173,7 +173,7 @@ export function useAmbulanceBooking({
     gcTime: 0,
   });
   const bookingStorageKey = profile?.patient_id
-    ? `clinzo-ambulance-current-${profile.patient_id}`
+    ? `brealth-ambulance-current-${profile.patient_id}`
     : null;
 
   const step = ambulanceFlowStep(activeBooking, completedBooking, localStep);

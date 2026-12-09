@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "patient-mobile",
+    "name": "Brealth",
     "slug": "patient-mobile",
     "scheme": "patient-mobile",
     "version": "1.0.0",
@@ -14,7 +14,7 @@
     "android": {
       "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#008877",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,7 +29,7 @@
       "expo-notifications",
       [
         "expo-image-picker",
-        { "photosPermission": "Allow Clinzo to select a profile photo." }
+        { "photosPermission": "Allow Brealth to select a profile photo." }
       ],
       "expo-maps",
       "expo-localization",
@@ -39,7 +39,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow Clinzo to use your location to show nearby doctors and clinics."
+          "locationWhenInUsePermission": "Allow Brealth to use your location to show nearby doctors and clinics."
         }
       ]
     ],

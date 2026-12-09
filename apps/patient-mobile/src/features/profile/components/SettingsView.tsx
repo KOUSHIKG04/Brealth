@@ -164,7 +164,7 @@ export function SettingsView({ onBack }: SettingsViewProps) {
                 Log Out
               </Text>
               <Text variant="cardHeading" style={styles.rowSubtitle}>
-                Sign out of your Clinzo patient account
+                Sign out of your Brealth patient account
               </Text>
             </View>
             <ChevronRight color="#DC2626" size={18} />
