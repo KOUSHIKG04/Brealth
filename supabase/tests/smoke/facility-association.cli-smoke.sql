@@ -13,7 +13,7 @@ BEGIN
     (doctor3_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-doctor-'||doctor3_auth||'@example.test',now()),
     (reviewer_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-reviewer-'||reviewer_auth||'@example.test',now()),
     (outsider_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-outsider-'||outsider_auth||'@example.test',now());
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',owner_auth::text,true);
   facility_id:=public.register_my_care_facility(jsonb_build_object('name','Association Fixture Hospital',
@@ -28,10 +28,10 @@ BEGIN
     WHERE (h->>'id')::uuid=facility_id) THEN
     RAISE EXCEPTION 'Unverified hospital exposed to patients'; END IF;
   EXECUTE 'RESET ROLE';
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=facility_id;
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=facility_id;
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',doctor_auth::text,'Dr. Association Fixture') RETURNING id INTO doctor_identity;
-  INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
+  INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
     practice_started_on,credential_status)
     VALUES(doctor_identity,'DOC-'||gen_random_uuid(),'Dr. Association Fixture','Fixture Council',gen_random_uuid()::text,
       '2020-01-01','pending') RETURNING id INTO fixture_doctor_id;
@@ -42,7 +42,7 @@ BEGIN
     RAISE EXCEPTION 'Verified facility missing from doctor picker'; END IF;
   request_id:=public.request_my_doctor_facility(facility_id);
   EXECUTE 'RESET ROLE';
-  IF EXISTS(SELECT 1 FROM clinzo.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
+  IF EXISTS(SELECT 1 FROM brealth.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
     RAISE EXCEPTION 'Request linked doctor before review'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',outsider_auth::text,true);
@@ -58,21 +58,21 @@ BEGIN
     RAISE EXCEPTION 'Owner cannot see incoming request'; END IF;
   PERFORM public.decide_my_facility_doctor_request(request_id,true,NULL);
   EXECUTE 'RESET ROLE';
-  IF EXISTS(SELECT 1 FROM clinzo.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
+  IF EXISTS(SELECT 1 FROM brealth.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
     RAISE EXCEPTION 'Facility approval bypassed company credential review'; END IF;
-  UPDATE clinzo.doctor SET credential_status='verified' WHERE id=fixture_doctor_id;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor_facility
+  UPDATE brealth.doctor SET credential_status='verified' WHERE id=fixture_doctor_id;
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor_facility
     WHERE doctor_facility.doctor_id=fixture_doctor_id AND doctor_facility.facility_id=facility_id AND active) THEN
     RAISE EXCEPTION 'Both approvals did not activate doctor practice'; END IF;
 
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',doctor2_auth::text,'Dr. Invitation Fixture') RETURNING id INTO doctor2_identity;
   doctor2_code:='DOC-'||gen_random_uuid()::text;
-  INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
+  INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
     practice_started_on,credential_status)
     VALUES(doctor2_identity,doctor2_code,'Dr. Invitation Fixture','Fixture Council',gen_random_uuid()::text,
       '2020-01-01','pending') RETURNING id INTO doctor2_id;
-  INSERT INTO clinzo.doctor_onboarding_claim(doctor_id,reported_age_years,reported_gender,claimed_specialty,
+  INSERT INTO brealth.doctor_onboarding_claim(doctor_id,reported_age_years,reported_gender,claimed_specialty,
     claimed_language,claimed_facility_name,contact_phone,license_storage_path)
     VALUES(doctor2_id,35,'Male','General Physician','English','Association Fixture Hospital',
       '+919876543210',doctor2_auth||'/fixture/medical.pdf');
@@ -93,16 +93,16 @@ BEGIN
     RAISE EXCEPTION 'Doctor cannot see hospital invitation'; END IF;
   PERFORM public.respond_to_my_facility_invitation(invitation_id,true);
   EXECUTE 'RESET ROLE';
-  IF EXISTS(SELECT 1 FROM clinzo.doctor_facility WHERE doctor_facility.doctor_id=doctor2_id) THEN
+  IF EXISTS(SELECT 1 FROM brealth.doctor_facility WHERE doctor_facility.doctor_id=doctor2_id) THEN
     RAISE EXCEPTION 'Doctor acceptance bypassed company credential review'; END IF;
-  UPDATE clinzo.doctor SET credential_status='verified' WHERE id=doctor2_id;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor_facility
+  UPDATE brealth.doctor SET credential_status='verified' WHERE id=doctor2_id;
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor_facility
     WHERE doctor_facility.doctor_id=doctor2_id AND doctor_facility.facility_id=facility_id AND active) THEN
     RAISE EXCEPTION 'Accepted invitation and company approval did not activate practice'; END IF;
 
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',doctor3_auth::text,'Dr. Atomic Claim') RETURNING id INTO doctor3_identity;
-  INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
+  INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
     practice_started_on,credential_status)
     VALUES(doctor3_identity,'DOC-'||gen_random_uuid(),'Dr. Atomic Claim','Fixture Council',gen_random_uuid()::text,
       '2020-01-01','pending') RETURNING id INTO doctor3_id;
@@ -116,14 +116,14 @@ BEGIN
     'facility_name','Association Fixture Hospital','email','fixture@example.test',
     'phone','+919876543211','license_path',license_path,'degree_path',degree_path),facility_id);
   EXECUTE 'RESET ROLE';
-  IF request_id IS NULL OR NOT EXISTS(SELECT 1 FROM clinzo.doctor_facility_request r
+  IF request_id IS NULL OR NOT EXISTS(SELECT 1 FROM brealth.doctor_facility_request r
     WHERE r.id=request_id AND r.doctor_id=doctor3_id AND r.facility_id=facility_id)
-    OR NOT EXISTS(SELECT 1 FROM clinzo.doctor_onboarding_claim WHERE doctor_id=doctor3_id) THEN
+    OR NOT EXISTS(SELECT 1 FROM brealth.doctor_onboarding_claim WHERE doctor_id=doctor3_id) THEN
     RAISE EXCEPTION 'Atomic doctor claim did not create company and hospital requests'; END IF;
-  SELECT id INTO doctor3_case_id FROM clinzo.verification_case WHERE doctor_id=doctor3_id;
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  SELECT id INTO doctor3_case_id FROM brealth.verification_case WHERE doctor_id=doctor3_id;
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',reviewer_auth::text,'Fixture Company Reviewer') RETURNING id INTO reviewer_identity;
-  INSERT INTO clinzo.company_reviewer(identity_id) VALUES(reviewer_identity);
+  INSERT INTO brealth.company_reviewer(identity_id) VALUES(reviewer_identity);
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',reviewer_auth::text,true);
   IF jsonb_array_length(public.list_company_doctor_facility_requests(doctor3_case_id))<>1 THEN

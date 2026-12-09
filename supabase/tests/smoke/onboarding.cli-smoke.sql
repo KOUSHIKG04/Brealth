@@ -53,7 +53,7 @@ BEGIN
     RAISE EXCEPTION 'Doctor claim not saved'; END IF;
   IF NOT public.has_my_doctor_claim() THEN RAISE EXCEPTION 'Doctor claim not visible'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.verification_document v JOIN clinzo.verification_case c ON c.id=v.case_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.verification_document v JOIN brealth.verification_case c ON c.id=v.case_id
     WHERE c.doctor_id=fixture_doctor_id AND v.kind='medical_degree' AND v.storage_path=degree_path AND v.status='pending') THEN
     RAISE EXCEPTION 'Degree was not queued for review'; END IF;
   IF EXISTS(SELECT 1 FROM pg_catalog.pg_policies WHERE schemaname='storage'

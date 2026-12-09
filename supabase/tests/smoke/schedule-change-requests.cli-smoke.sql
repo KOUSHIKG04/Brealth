@@ -35,20 +35,20 @@ BEGIN
   -- Privileged setup runs without a signed-in identity so guards do not apply.
   PERFORM set_config('request.jwt.claim.sub','',true);
   PERFORM set_config('request.jwt.claims','{}',true);
-  PERFORM clinzo.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
-  UPDATE clinzo.doctor SET booking_timezone='UTC' WHERE id=doctor_key;
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=solo_facility;
-  INSERT INTO clinzo.organization(public_code,name,kind) VALUES('ORG-'||gen_random_uuid(),'Audit Hospital Org','care_provider')
+  PERFORM brealth.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
+  UPDATE brealth.doctor SET booking_timezone='UTC' WHERE id=doctor_key;
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=solo_facility;
+  INSERT INTO brealth.organization(public_code,name,kind) VALUES('ORG-'||gen_random_uuid(),'Audit Hospital Org','care_provider')
     RETURNING id INTO org;
-  INSERT INTO clinzo.facility(organization_id,public_code,name,kind,address,location,timezone,verification_status)
+  INSERT INTO brealth.facility(organization_id,public_code,name,kind,address,location,timezone,verification_status)
     VALUES(org,'HSP-'||gen_random_uuid(),'Audit Hospital','hospital','2 Fixture Road, Bengaluru',
       extensions.ST_SetSRID(extensions.ST_MakePoint(77.5,12.9),4326)::extensions.geography,'UTC','verified')
     RETURNING id INTO hospital;
-  INSERT INTO clinzo.identity(issuer,subject,display_name) VALUES('supabase',owner_auth::text,'Audit Hospital Owner')
+  INSERT INTO brealth.identity(issuer,subject,display_name) VALUES('supabase',owner_auth::text,'Audit Hospital Owner')
     RETURNING id INTO owner_identity;
-  INSERT INTO clinzo.organization_member(identity_id,organization_id,role) VALUES(owner_identity,org,'owner');
-  INSERT INTO clinzo.doctor_facility(doctor_id,facility_id) VALUES(doctor_key,hospital) RETURNING id INTO practice;
-  INSERT INTO clinzo.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,
+  INSERT INTO brealth.organization_member(identity_id,organization_id,role) VALUES(owner_identity,org,'owner');
+  INSERT INTO brealth.doctor_facility(doctor_id,facility_id) VALUES(doctor_key,hospital) RETURNING id INTO practice;
+  INSERT INTO brealth.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,
       online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,
       clinic_app_daily_limit,clinic_walkin_daily_limit)
     VALUES(practice,ARRAY[1,2,3,4,5,6,7]::smallint[],'09:00','12:00',30,0,12,true,10,false,50000,12,0);
@@ -74,7 +74,7 @@ BEGIN
   -- 2. Submitting; a new submission supersedes the pending one.
   r1:=public.submit_schedule_change_request(practice,'schedule',settings,'clinic',day,version_before,'First draft');
   r2:=public.submit_schedule_change_request(practice,'schedule',settings,'clinic',day,version_before,NULL);
-  IF r2->>'status'<>'pending' OR (SELECT status FROM clinzo.schedule_change_request WHERE id=(r1->>'id')::uuid)<>'superseded' THEN
+  IF r2->>'status'<>'pending' OR (SELECT status FROM brealth.schedule_change_request WHERE id=(r1->>'id')::uuid)<>'superseded' THEN
     RAISE EXCEPTION 'Newer submission did not supersede the pending request'; END IF;
   IF (public.list_my_schedule_change_requests(practice)->0->>'id') IS DISTINCT FROM r2->>'id' THEN
     RAISE EXCEPTION 'Doctor list does not show the newest request first'; END IF;
@@ -106,7 +106,7 @@ BEGIN
   IF (public.get_my_schedule_preferences(practice)->'clinic_time_blocks'->0->>'end')<>'11:00' THEN
     RAISE EXCEPTION 'Approved schedule was not applied'; END IF;
   result:=public.approve_schedule_change_request((t1->>'id')::uuid);
-  IF result->>'status'<>'approved' OR NOT EXISTS(SELECT 1 FROM clinzo.schedule_exception
+  IF result->>'status'<>'approved' OR NOT EXISTS(SELECT 1 FROM brealth.schedule_exception
       WHERE doctor_facility_id=practice AND state='active' AND reason='Conference') THEN
     RAISE EXCEPTION 'Approved time off was not applied'; END IF;
 
@@ -121,7 +121,7 @@ BEGIN
   PERFORM public.publish_doctor_schedule_from_date(practice,'clinic',settings||jsonb_build_object('clinic_time_blocks',
     jsonb_build_array(jsonb_build_object('start','09:00','end','12:00'))),(settings->>'row_version')::bigint,day);
   result:=public.approve_schedule_change_request((r3->>'id')::uuid,md5('any'));
-  IF result->>'status'<>'stale' OR (SELECT status FROM clinzo.schedule_change_request WHERE id=(r3->>'id')::uuid)<>'stale' THEN
+  IF result->>'status'<>'stale' OR (SELECT status FROM brealth.schedule_change_request WHERE id=(r3->>'id')::uuid)<>'stale' THEN
     RAISE EXCEPTION 'Outdated request was not marked stale'; END IF;
 
   -- 5. Rejecting needs a reason; withdrawing is the requester's own.
@@ -158,15 +158,15 @@ BEGIN
   EXECUTE 'RESET ROLE';
 
   -- 7. Statuses, notifications and audit.
-  IF (SELECT status FROM clinzo.schedule_change_request WHERE id=(r4->>'id')::uuid)<>'rejected'
-      OR (SELECT status FROM clinzo.schedule_change_request WHERE id=(r5->>'id')::uuid)<>'withdrawn' THEN
+  IF (SELECT status FROM brealth.schedule_change_request WHERE id=(r4->>'id')::uuid)<>'rejected'
+      OR (SELECT status FROM brealth.schedule_change_request WHERE id=(r5->>'id')::uuid)<>'withdrawn' THEN
     RAISE EXCEPTION 'Unexpected final request statuses'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE template_key='schedule.request_approved'
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE template_key='schedule.request_approved'
         AND safe_parameters->>'request_id'=r2->>'id')
-      OR NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE template_key='schedule.request_rejected'
+      OR NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE template_key='schedule.request_rejected'
         AND safe_parameters->>'request_id'=r4->>'id') THEN
     RAISE EXCEPTION 'Decision notifications are missing'; END IF;
-  IF (SELECT count(*) FROM clinzo.audit_log WHERE resource_type='schedule_change_request'
+  IF (SELECT count(*) FROM brealth.audit_log WHERE resource_type='schedule_change_request'
       AND resource_id IN ((r2->>'id')::uuid,(r4->>'id')::uuid))<4 THEN
     RAISE EXCEPTION 'Request audit entries are missing'; END IF;
 END $probe$;
@@ -178,7 +178,7 @@ BEGIN
     OR has_function_privilege('anon','public.approve_schedule_change_request(uuid,text,text,text)','EXECUTE')
     OR has_function_privilege('anon','public.list_facility_schedule_change_requests(text)','EXECUTE')
     OR NOT has_function_privilege('authenticated','public.approve_schedule_change_request(uuid,text,text,text)','EXECUTE')
-    OR has_function_privilege('authenticated','clinzo.schedule_change_needs_approval(uuid,uuid)','EXECUTE') THEN
+    OR has_function_privilege('authenticated','brealth.schedule_change_needs_approval(uuid,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'Schedule request grants are wrong'; END IF;
 END $$;
 

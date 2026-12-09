@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -30,7 +30,7 @@ import {
 import { appointment } from "./appointments";
 import { session } from "./scheduling";
 
-export const sessionQueue = clinzo
+export const sessionQueue = brealth
   .table(
     "session_queue",
     {
@@ -68,7 +68,7 @@ export type SessionQueue = typeof sessionQueue.$inferSelect;
 
 export type NewSessionQueue = typeof sessionQueue.$inferInsert;
 
-export const queueEntry = clinzo
+export const queueEntry = brealth
   .table(
     "queue_entry",
     {

@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -31,7 +31,7 @@ import { practiceService } from "./directory";
 import { identity, patient } from "./identity";
 import { appointmentWindow, session, sessionService } from "./scheduling";
 
-export const appointment = clinzo
+export const appointment = brealth
   .table(
     "appointment",
     {
@@ -260,7 +260,7 @@ export type Appointment = typeof appointment.$inferSelect;
 
 export type NewAppointment = typeof appointment.$inferInsert;
 
-export const appointmentRecoveryRequest = clinzo
+export const appointmentRecoveryRequest = brealth
   .table(
     "appointment_recovery_request",
     {
@@ -320,7 +320,7 @@ export const appointmentRecoveryRequest = clinzo
   )
   .enableRLS();
 
-export const checkinToken = clinzo
+export const checkinToken = brealth
   .table(
     "checkin_token",
     {
@@ -363,7 +363,7 @@ export type CheckinToken = typeof checkinToken.$inferSelect;
 
 export type NewCheckinToken = typeof checkinToken.$inferInsert;
 
-export const appointmentCheckin = clinzo
+export const appointmentCheckin = brealth
   .table(
     "appointment_checkin",
     {

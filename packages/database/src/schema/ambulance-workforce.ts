@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -30,7 +30,7 @@ import {
 import { identity } from "./identity";
 import { organization } from "./organizations";
 
-export const driver = clinzo
+export const driver = brealth
   .table(
     "driver",
     {
@@ -80,7 +80,7 @@ export const driver = clinzo
       check("driver_ck_1", sql.raw("row_version > 0")),
       check(
         "driver_home_address_check",
-        sql.raw("clinzo.valid_driver_address(home_address)")
+        sql.raw("brealth.valid_driver_address(home_address)")
       ),
       check(
         "driver_city_length",
@@ -108,7 +108,7 @@ export type NewDriver = typeof driver.$inferInsert;
 
 // Pending evidence from the `main` driver onboarding UI. Approval creates a
 // separate driver/fleet record only through the future trusted review boundary.
-export const driverRegistrationApplication = clinzo
+export const driverRegistrationApplication = brealth
   .table(
     "driver_registration_application",
     {
@@ -159,7 +159,7 @@ export const driverRegistrationApplication = clinzo
       ),
       check(
         "driver_registration_application_home_address_check",
-        sql.raw("clinzo.valid_driver_address(home_address)")
+        sql.raw("brealth.valid_driver_address(home_address)")
       ),
       check(
         "driver_registration_application_row_version_ck",
@@ -176,7 +176,7 @@ export const driverRegistrationApplication = clinzo
 export type DriverRegistrationApplication =
   typeof driverRegistrationApplication.$inferSelect;
 
-export const vehicle = clinzo
+export const vehicle = brealth
   .table(
     "vehicle",
     {
@@ -214,7 +214,7 @@ export type Vehicle = typeof vehicle.$inferSelect;
 
 export type NewVehicle = typeof vehicle.$inferInsert;
 
-export const driverDocument = clinzo
+export const driverDocument = brealth
   .table(
     "driver_document",
     {
@@ -257,7 +257,7 @@ export type DriverDocument = typeof driverDocument.$inferSelect;
 
 export type NewDriverDocument = typeof driverDocument.$inferInsert;
 
-export const capability = clinzo
+export const capability = brealth
   .table(
     "capability",
     {
@@ -285,7 +285,7 @@ export type Capability = typeof capability.$inferSelect;
 
 export type NewCapability = typeof capability.$inferInsert;
 
-export const vehicleCapability = clinzo
+export const vehicleCapability = brealth
   .table(
     "vehicle_capability",
     {
@@ -331,7 +331,7 @@ export type VehicleCapability = typeof vehicleCapability.$inferSelect;
 
 export type NewVehicleCapability = typeof vehicleCapability.$inferInsert;
 
-export const vehicleReviewRequest = clinzo
+export const vehicleReviewRequest = brealth
   .table(
     "vehicle_review_request",
     {
@@ -410,7 +410,7 @@ export type VehicleReviewRequest = typeof vehicleReviewRequest.$inferSelect;
 
 export type NewVehicleReviewRequest = typeof vehicleReviewRequest.$inferInsert;
 
-export const driverShift = clinzo
+export const driverShift = brealth
   .table(
     "driver_shift",
     {

@@ -8,22 +8,22 @@ DECLARE practice uuid; actor uuid; identity_id uuid; day date; slot jsonb; view 
   queue_session uuid; online_booking uuid; first_reception uuid; second_reception uuid; original_number integer; ready_id uuid;
 BEGIN
   SELECT settings.doctor_facility_id INTO practice
-  FROM clinzo.doctor_schedule_preferences settings
-  WHERE EXISTS(SELECT 1 FROM clinzo.session s JOIN clinzo.appointment_window w ON w.session_id=s.id
-    WHERE s.doctor_facility_id=settings.doctor_facility_id AND clinzo.service_mode_for_session(s.id)='clinic'
+  FROM brealth.doctor_schedule_preferences settings
+  WHERE EXISTS(SELECT 1 FROM brealth.session s JOIN brealth.appointment_window w ON w.session_id=s.id
+    WHERE s.doctor_facility_id=settings.doctor_facility_id AND brealth.service_mode_for_session(s.id)='clinic'
       AND w.starts_at>now()+interval '1 day' AND w.state='open' AND s.state IN ('published','open'))
   ORDER BY settings.walkin_daily_limit DESC LIMIT 1;
   IF practice IS NULL THEN RAISE EXCEPTION 'No published clinic fixture available'; END IF;
-  SELECT u.id,i.id INTO actor,identity_id FROM auth.users u JOIN clinzo.identity i ON i.issuer='supabase' AND i.subject=u.id::text
+  SELECT u.id,i.id INTO actor,identity_id FROM auth.users u JOIN brealth.identity i ON i.issuer='supabase' AND i.subject=u.id::text
     WHERE i.disabled_at IS NULL AND (u.banned_until IS NULL OR u.banned_until<now())
       AND (u.email_confirmed_at IS NOT NULL OR u.phone_confirmed_at IS NOT NULL)
-      AND clinzo.can_manage_practice(i.id,practice) LIMIT 1;
+      AND brealth.can_manage_practice(i.id,practice) LIMIT 1;
   IF actor IS NULL THEN RAISE EXCEPTION 'No authorized reception identity available'; END IF;
-  SELECT bd.local_date INTO day FROM clinzo.session s JOIN clinzo.doctor_booking_day bd ON bd.id=s.booking_day_id
-    JOIN clinzo.appointment_window w ON w.session_id=s.id
-    WHERE s.doctor_facility_id=practice AND clinzo.service_mode_for_session(s.id)='clinic'
+  SELECT bd.local_date INTO day FROM brealth.session s JOIN brealth.doctor_booking_day bd ON bd.id=s.booking_day_id
+    JOIN brealth.appointment_window w ON w.session_id=s.id
+    WHERE s.doctor_facility_id=practice AND brealth.service_mode_for_session(s.id)='clinic'
       AND w.starts_at>now()+interval '1 day' AND w.state='open' AND s.state IN ('published','open')
-      AND NOT EXISTS(SELECT 1 FROM clinzo.appointment a JOIN clinzo.session booked ON booked.id=a.session_id
+      AND NOT EXISTS(SELECT 1 FROM brealth.appointment a JOIN brealth.session booked ON booked.id=a.session_id
         WHERE booked.booking_day_id=s.booking_day_id AND booked.doctor_facility_id=practice)
     GROUP BY bd.local_date HAVING count(*)>=8 ORDER BY bd.local_date LIMIT 1;
   IF day IS NULL THEN RAISE EXCEPTION 'No empty future clinic day for verification'; END IF;
@@ -41,16 +41,16 @@ BEGIN
   view:=public.get_portal_clinic_day(practice,day);
   IF view->>'app_remaining'<>'2' OR view->>'walkin_remaining'<>'3' THEN RAISE EXCEPTION 'Separate editable quotas not reflected'; END IF;
   IF jsonb_array_length(view->'slots')<=2 THEN RAISE EXCEPTION 'Reception cannot inspect full day'; END IF;
-  INSERT INTO clinzo.patient(public_code,full_name) VALUES(gen_random_uuid()::text,'Clinic channel verification') RETURNING id INTO patient;
-  INSERT INTO clinzo.patient_access(patient_id,identity_id,relationship,verified_at) VALUES(patient,identity_id,'delegate',now());
-  SELECT s.id INTO queue_session FROM clinzo.session s JOIN clinzo.appointment_window w ON w.session_id=s.id
+  INSERT INTO brealth.patient(public_code,full_name) VALUES(gen_random_uuid()::text,'Clinic channel verification') RETURNING id INTO patient;
+  INSERT INTO brealth.patient_access(patient_id,identity_id,relationship,verified_at) VALUES(patient,identity_id,'delegate',now());
+  SELECT s.id INTO queue_session FROM brealth.session s JOIN brealth.appointment_window w ON w.session_id=s.id
     WHERE s.doctor_facility_id=practice AND (w.starts_at AT TIME ZONE s.timezone)::date=day
-      AND clinzo.service_mode_for_session(s.id)='clinic' AND w.state='open' AND s.state IN ('published','open')
+      AND brealth.service_mode_for_session(s.id)='clinic' AND w.state='open' AND s.state IN ('published','open')
     GROUP BY s.id HAVING count(*)>=6 AND bool_and(w.hard_capacity=1) ORDER BY s.starts_at LIMIT 1;
   IF queue_session IS NULL THEN RAISE EXCEPTION 'Queue verification needs six single-patient windows in one empty session'; END IF;
   FOR n IN 1..2 LOOP
     view:=public.get_portal_clinic_day(practice,day);
-    SELECT x INTO slot FROM jsonb_array_elements(view->'slots') x JOIN clinzo.appointment_window w ON w.id=(x->>'window_id')::uuid
+    SELECT x INTO slot FROM jsonb_array_elements(view->'slots') x JOIN brealth.appointment_window w ON w.id=(x->>'window_id')::uuid
       WHERE x->>'state'='open' AND w.session_id=queue_session ORDER BY w.starts_at DESC LIMIT 1;
     current_appointment:=public.book_clinic_appointment(patient,(slot->>'window_id')::uuid,(slot->>'practice_service_id')::uuid,'',gen_random_uuid());
     IF n=1 THEN online_booking:=current_appointment; END IF;
@@ -64,8 +64,8 @@ BEGIN
   -- The doctor page labels the taken times and shows app booking closed.
   IF (SELECT count(*) FILTER(WHERE x->>'status'='booked')<>2 OR count(*) FILTER(WHERE x->>'status'='closed')=0
       FROM jsonb_array_elements(public.list_practice_clinic_time_board(practice)) x
-      JOIN clinzo.appointment_window w ON w.id=(x->>'window_id')::uuid
-      JOIN clinzo.session s ON s.id=w.session_id JOIN clinzo.doctor_booking_day bd ON bd.id=s.booking_day_id
+      JOIN brealth.appointment_window w ON w.id=(x->>'window_id')::uuid
+      JOIN brealth.session s ON s.id=w.session_id JOIN brealth.doctor_booking_day bd ON bd.id=s.booking_day_id
       WHERE bd.local_date=day) THEN
     RAISE EXCEPTION 'Time board does not label booked and closed times'; END IF;
   SELECT x INTO slot FROM jsonb_array_elements(view->'slots') x WHERE x->>'state'='open' LIMIT 1;
@@ -73,15 +73,15 @@ BEGIN
   BEGIN PERFORM public.book_clinic_appointment(patient,(slot->>'window_id')::uuid,(slot->>'practice_service_id')::uuid,'',gen_random_uuid());
     EXCEPTION WHEN check_violation THEN denied:=true; END;
   IF NOT denied THEN RAISE EXCEPTION 'App quota can be bypassed'; END IF;
-  SELECT count(*) INTO patients_before FROM clinzo.patient;
+  SELECT count(*) INTO patients_before FROM brealth.patient;
   denied:=false;
   BEGIN PERFORM public.book_portal_walk_in_appointment(practice,(slot->>'window_id')::uuid,(slot->>'practice_service_id')::uuid,
     'Reception future-day verification',NULL,'',gen_random_uuid(),29,'Other',true);
     EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
-  IF NOT denied OR (SELECT count(*) FROM clinzo.patient)<>patients_before THEN RAISE EXCEPTION 'Invalid future check-in did not roll back registration'; END IF;
+  IF NOT denied OR (SELECT count(*) FROM brealth.patient)<>patients_before THEN RAISE EXCEPTION 'Invalid future check-in did not roll back registration'; END IF;
   FOR n IN 1..3 LOOP
     view:=public.get_portal_clinic_day(practice,day);
-    SELECT x INTO slot FROM jsonb_array_elements(view->'slots') x JOIN clinzo.appointment_window w ON w.id=(x->>'window_id')::uuid
+    SELECT x INTO slot FROM jsonb_array_elements(view->'slots') x JOIN brealth.appointment_window w ON w.id=(x->>'window_id')::uuid
       WHERE x->>'state'='open' AND w.session_id=queue_session ORDER BY w.starts_at LIMIT 1;
     key:=gen_random_uuid();
     current_appointment:=public.book_portal_walk_in_appointment(practice,(slot->>'window_id')::uuid,(slot->>'practice_service_id')::uuid,
@@ -90,8 +90,8 @@ BEGIN
       'Reception channel verification',NULL,'Verification only',key,29,'Other',false);
     IF current_appointment<>previous THEN RAISE EXCEPTION 'Reception idempotency failed'; END IF;
     IF n=1 THEN first_reception:=current_appointment; ELSIF n=2 THEN second_reception:=current_appointment; END IF;
-    IF NOT EXISTS(SELECT 1 FROM clinzo.appointment a JOIN clinzo.patient p ON p.id=a.patient_id
-      JOIN clinzo.queue_entry q ON q.appointment_id=a.id WHERE a.id=current_appointment AND a.source='reception_walk_in'
+    IF NOT EXISTS(SELECT 1 FROM brealth.appointment a JOIN brealth.patient p ON p.id=a.patient_id
+      JOIN brealth.queue_entry q ON q.appointment_id=a.id WHERE a.id=current_appointment AND a.source='reception_walk_in'
         AND p.reported_age_years=29 AND p.gender_identity='Other' AND q.state='awaiting_arrival') THEN
       RAISE EXCEPTION 'Reception demographics or shared queue entry missing'; END IF;
   END LOOP;
@@ -105,42 +105,42 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'Reception or total quota can be bypassed'; END IF;
   -- The actual migration/RPCs must reserve by window, even when the later app
   -- booking was made first. No reduced schema or substituted auth helpers.
-  SELECT planned_queue_number INTO original_number FROM clinzo.appointment WHERE id=online_booking;
-  IF original_number IS NULL OR original_number <= (SELECT planned_queue_number FROM clinzo.appointment WHERE id=first_reception)
-    OR NOT EXISTS(SELECT 1 FROM clinzo.queue_entry q JOIN clinzo.appointment a ON a.id=q.appointment_id
+  SELECT planned_queue_number INTO original_number FROM brealth.appointment WHERE id=online_booking;
+  IF original_number IS NULL OR original_number <= (SELECT planned_queue_number FROM brealth.appointment WHERE id=first_reception)
+    OR NOT EXISTS(SELECT 1 FROM brealth.queue_entry q JOIN brealth.appointment a ON a.id=q.appointment_id
       WHERE a.id=first_reception AND q.ticket_number=a.planned_queue_number) THEN
     RAISE EXCEPTION 'Tokens followed booking order instead of reserved appointment positions'; END IF;
-  INSERT INTO clinzo.appointment_checkin(appointment_id,checked_in_by,method,reason,created_at)
-    SELECT a.id,identity_id,'manual','Disposable queue arrival fixture',w.starts_at FROM clinzo.appointment a
-    JOIN clinzo.appointment_window w ON w.id=a.window_id WHERE a.id=second_reception;
-  UPDATE clinzo.queue_entry SET state='waiting' WHERE appointment_id=second_reception;
-  SELECT appointment_id INTO ready_id FROM clinzo.clinic_ready_queue(queue_session) ORDER BY queue_rank LIMIT 1;
+  INSERT INTO brealth.appointment_checkin(appointment_id,checked_in_by,method,reason,created_at)
+    SELECT a.id,identity_id,'manual','Disposable queue arrival fixture',w.starts_at FROM brealth.appointment a
+    JOIN brealth.appointment_window w ON w.id=a.window_id WHERE a.id=second_reception;
+  UPDATE brealth.queue_entry SET state='waiting' WHERE appointment_id=second_reception;
+  SELECT appointment_id INTO ready_id FROM brealth.clinic_ready_queue(queue_session) ORDER BY queue_rank LIMIT 1;
   IF ready_id IS DISTINCT FROM second_reception THEN RAISE EXCEPTION 'An absent earlier reservation blocked a ready patient'; END IF;
   -- Explicit check-in timestamps simulate late attendance in a future fixture
   -- session; all normal table triggers and checks remain enabled.
-  INSERT INTO clinzo.appointment_checkin(appointment_id,checked_in_by,method,reason,created_at)
+  INSERT INTO brealth.appointment_checkin(appointment_id,checked_in_by,method,reason,created_at)
     SELECT a.id,identity_id,'manual','Disposable late arrival fixture',w.starts_at+interval '11 minutes'
-    FROM clinzo.appointment a JOIN clinzo.appointment_window w ON w.id=a.window_id WHERE a.id=first_reception;
-  UPDATE clinzo.queue_entry SET state='waiting' WHERE appointment_id=first_reception;
+    FROM brealth.appointment a JOIN brealth.appointment_window w ON w.id=a.window_id WHERE a.id=first_reception;
+  UPDATE brealth.queue_entry SET state='waiting' WHERE appointment_id=first_reception;
   -- Grace periods are retired: no reception hold, and the late patient waits
   -- from their arrival time rather than their booked time.
-  IF coalesce((clinzo.clinic_queue_details(first_reception)->>'late_review_required')::boolean,false) THEN
+  IF coalesce((brealth.clinic_queue_details(first_reception)->>'late_review_required')::boolean,false) THEN
     RAISE EXCEPTION 'Late arrival was held for review after grace periods were retired'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.clinic_ready_queue(queue_session) r
-      JOIN clinzo.appointment_checkin c ON c.appointment_id=r.appointment_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.clinic_ready_queue(queue_session) r
+      JOIN brealth.appointment_checkin c ON c.appointment_id=r.appointment_id
       WHERE r.appointment_id=first_reception AND abs(extract(epoch FROM r.due_at-c.created_at))<1) THEN
     RAISE EXCEPTION 'Late arrival did not join the queue at its arrival time'; END IF;
-  IF coalesce((clinzo.clinic_queue_details(second_reception)->>'can_call')::boolean,false) THEN
+  IF coalesce((brealth.clinic_queue_details(second_reception)->>'can_call')::boolean,false) THEN
     RAISE EXCEPTION 'Future session allowed consultation before its start'; END IF;
-  PERFORM public.transition_clinic_appointment(online_booking,(SELECT row_version FROM clinzo.appointment WHERE id=online_booking),'cancel','Disposable cancellation fixture');
+  PERFORM public.transition_clinic_appointment(online_booking,(SELECT row_version FROM brealth.appointment WHERE id=online_booking),'cancel','Disposable cancellation fixture');
   SELECT jsonb_build_object('window_id',w.id,'practice_service_id',a.practice_service_id) INTO slot
-    FROM clinzo.appointment a JOIN clinzo.appointment_window w ON w.id=a.window_id WHERE a.id=online_booking;
+    FROM brealth.appointment a JOIN brealth.appointment_window w ON w.id=a.window_id WHERE a.id=online_booking;
   -- Reuse the released position without changing the cancelled appointment's token.
   current_appointment:=public.book_clinic_appointment(patient,(slot->>'window_id')::uuid,(slot->>'practice_service_id')::uuid,'',gen_random_uuid());
-  IF (SELECT planned_queue_number FROM clinzo.appointment WHERE id=current_appointment) IS DISTINCT FROM original_number
-    OR (SELECT planned_queue_number FROM clinzo.appointment WHERE id=online_booking) IS DISTINCT FROM original_number THEN
+  IF (SELECT planned_queue_number FROM brealth.appointment WHERE id=current_appointment) IS DISTINCT FROM original_number
+    OR (SELECT planned_queue_number FROM brealth.appointment WHERE id=online_booking) IS DISTINCT FROM original_number THEN
     RAISE EXCEPTION 'Cancellation lost the reserved position or historical token'; END IF;
-  IF has_function_privilege('authenticated','clinzo.clinic_queue_details(uuid)','EXECUTE')
+  IF has_function_privilege('authenticated','brealth.clinic_queue_details(uuid)','EXECUTE')
     OR has_function_privilege('anon','public.set_appointment_recovery_policy(uuid,bigint,integer,integer,integer,integer)','EXECUTE') THEN
     RAISE EXCEPTION 'Queue helper or policy grants exposed'; END IF;
   PERFORM set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);

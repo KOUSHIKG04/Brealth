@@ -15,7 +15,7 @@ BEGIN
     (doctor3_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-doctor-'||doctor3_auth||'@example.test',now()),
     (reviewer_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-reviewer-'||reviewer_auth||'@example.test',now()),
     (outsider_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-outsider-'||outsider_auth||'@example.test',now());
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',owner_auth::text,true);
   facility_id:=public.register_my_care_facility(jsonb_build_object('name','Association Fixture Hospital',
@@ -30,10 +30,10 @@ BEGIN
     WHERE (h->>'id')::uuid=facility_id) THEN
     RAISE EXCEPTION 'Unverified hospital exposed to patients'; END IF;
   EXECUTE 'RESET ROLE';
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=facility_id;
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=facility_id;
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',doctor_auth::text,'Dr. Association Fixture') RETURNING id INTO doctor_identity;
-  INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
+  INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
     practice_started_on,credential_status)
     VALUES(doctor_identity,'DOC-'||gen_random_uuid(),'Dr. Association Fixture','Fixture Council',gen_random_uuid()::text,
       '2020-01-01','pending') RETURNING id INTO fixture_doctor_id;

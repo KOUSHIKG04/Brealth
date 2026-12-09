@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -32,7 +32,7 @@ import { identity } from "./identity";
 import { facility } from "./organizations";
 import { trip } from "./trips";
 
-export const guestEmergencySession = clinzo
+export const guestEmergencySession = brealth
   .table(
     "guest_emergency_session",
     {
@@ -74,7 +74,7 @@ export type GuestEmergencySession = typeof guestEmergencySession.$inferSelect;
 export type NewGuestEmergencySession =
   typeof guestEmergencySession.$inferInsert;
 
-export const emergencyCase = clinzo
+export const emergencyCase = brealth
   .table(
     "emergency_case",
     {
@@ -112,7 +112,7 @@ export type EmergencyCase = typeof emergencyCase.$inferSelect;
 
 export type NewEmergencyCase = typeof emergencyCase.$inferInsert;
 
-export const triageObservation = clinzo
+export const triageObservation = brealth
   .table(
     "triage_observation",
     {
@@ -155,7 +155,7 @@ export type TriageObservation = typeof triageObservation.$inferSelect;
 
 export type NewTriageObservation = typeof triageObservation.$inferInsert;
 
-export const emergencyStartOverride = clinzo
+export const emergencyStartOverride = brealth
   .table(
     "emergency_start_override",
     {

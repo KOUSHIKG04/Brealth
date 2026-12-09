@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -31,7 +31,7 @@ import { guestEmergencySession } from "./emergency";
 import { identity, patient } from "./identity";
 import { facility, organization } from "./organizations";
 
-export const auditLog = clinzo
+export const auditLog = brealth
   .table(
     "audit_log",
     {
@@ -94,7 +94,7 @@ export type AuditLog = typeof auditLog.$inferSelect;
 
 export type NewAuditLog = typeof auditLog.$inferInsert;
 
-export const clinicalAccessGrant = clinzo
+export const clinicalAccessGrant = brealth
   .table(
     "clinical_access_grant",
     {

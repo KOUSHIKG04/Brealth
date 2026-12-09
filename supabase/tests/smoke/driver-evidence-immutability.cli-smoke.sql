@@ -21,20 +21,20 @@ BEGIN
     'authenticated', 'authenticated',
     '+919' || lpad(floor(random() * 1000000000)::bigint::text, 9, '0'), now());
 
-  INSERT INTO clinzo.identity(issuer, subject, display_name)
+  INSERT INTO brealth.identity(issuer, subject, display_name)
   VALUES ('supabase', owner_auth::text, 'Synthetic immutable evidence owner')
   RETURNING id INTO owner_identity;
 
-  INSERT INTO clinzo.driver_registration_application(
+  INSERT INTO brealth.driver_registration_application(
     identity_id, full_name, contact_phone, date_of_birth, city, consent_at)
   VALUES (owner_identity, 'Synthetic immutable evidence owner',
     '+919000000004', '1990-01-01', 'Synthetic City', now())
   RETURNING id INTO application_key;
 
-  INSERT INTO clinzo.verification_case(driver_application_id, status)
+  INSERT INTO brealth.verification_case(driver_application_id, status)
   VALUES (application_key, 'under_review') RETURNING id INTO case_key;
 
-  INSERT INTO clinzo.verification_document(
+  INSERT INTO brealth.verification_document(
     case_id, kind, bucket_id, storage_path, version, status)
   VALUES (case_key, 'aadhaar', 'driver-evidence', evidence_path, 1, 'pending')
   RETURNING id INTO document_key;
@@ -44,12 +44,12 @@ BEGIN
     jsonb_build_object('sub', owner_auth, 'role', 'authenticated')::text, true);
 
   FOREACH document_status IN ARRAY ARRAY['pending', 'approved', 'rejected', 'superseded'] LOOP
-    UPDATE clinzo.verification_document SET status = document_status
+    UPDATE brealth.verification_document SET status = document_status
     WHERE id = document_key;
 
     -- The private schema is intentionally not directly addressable by app roles.
     -- Check the helper with the synthetic JWT subject, then exercise RLS as user.
-    IF clinzo.can_mutate_unsubmitted_driver_evidence(evidence_path) THEN
+    IF brealth.can_mutate_unsubmitted_driver_evidence(evidence_path) THEN
       RAISE EXCEPTION 'Submitted % evidence is mutable', document_status;
     END IF;
     EXECUTE 'SET LOCAL ROLE authenticated';
@@ -63,10 +63,10 @@ BEGIN
     EXECUTE 'RESET ROLE';
   END LOOP;
 
-  IF NOT clinzo.can_mutate_unsubmitted_driver_evidence(fresh_path)
-    OR clinzo.can_mutate_unsubmitted_driver_evidence(
+  IF NOT brealth.can_mutate_unsubmitted_driver_evidence(fresh_path)
+    OR brealth.can_mutate_unsubmitted_driver_evidence(
       gen_random_uuid()::text || '/other-owner.pdf')
-    OR clinzo.can_mutate_unsubmitted_driver_evidence(NULL) THEN
+    OR brealth.can_mutate_unsubmitted_driver_evidence(NULL) THEN
     RAISE EXCEPTION 'Fresh upload or owner-prefix control failed';
   END IF;
 
@@ -76,7 +76,7 @@ BEGIN
   EXECUTE 'RESET ROLE';
 
   IF has_function_privilege('anon',
-    'clinzo.can_mutate_unsubmitted_driver_evidence(text)', 'EXECUTE') THEN
+    'brealth.can_mutate_unsubmitted_driver_evidence(text)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Anonymous evidence helper grant';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'storage'

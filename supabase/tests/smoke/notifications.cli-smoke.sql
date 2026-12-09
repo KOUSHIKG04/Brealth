@@ -11,15 +11,15 @@ BEGIN
       '+91'||(floor(random()*8000000000)::bigint+1000000000)::text,now()),
       (other_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',
       '+91'||(floor(random()*8000000000)::bigint+1000000000)::text,now());
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES ('supabase',own_auth::text,'Notification Owner') RETURNING id INTO own_identity;
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES ('supabase',other_auth::text,'Other Recipient') RETURNING id INTO other_identity;
-  INSERT INTO clinzo.domain_event(event_type,aggregate_type,aggregate_id,aggregate_version,request_id,payload)
+  INSERT INTO brealth.domain_event(event_type,aggregate_type,aggregate_id,aggregate_version,request_id,payload)
     VALUES ('test.notification','identity',own_identity,1,gen_random_uuid(),'{}') RETURNING id INTO event_id;
-  INSERT INTO clinzo.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
+  INSERT INTO brealth.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
     VALUES (own_identity,event_id,'test.own',gen_random_uuid()::text,'{}',now()+interval '1 day') RETURNING id INTO own_intent;
-  INSERT INTO clinzo.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
+  INSERT INTO brealth.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
     VALUES (other_identity,event_id,'test.other',gen_random_uuid()::text,'{}',now()+interval '1 day') RETURNING id INTO other_intent;
 
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -34,11 +34,11 @@ BEGIN
   SELECT public.list_my_notifications() INTO listed;
   IF NOT (listed->0->>'is_read')::boolean THEN RAISE EXCEPTION 'Read state missing'; END IF;
   EXECUTE 'RESET ROLE';
-  INSERT INTO clinzo.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
+  INSERT INTO brealth.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
     VALUES(own_identity,event_id,'appointment.check_in',gen_random_uuid()::text,'{}',now()+interval '1 day') RETURNING id INTO important_intent;
-  INSERT INTO clinzo.domain_event(event_type,aggregate_type,aggregate_id,aggregate_version,request_id,payload)
+  INSERT INTO brealth.domain_event(event_type,aggregate_type,aggregate_id,aggregate_version,request_id,payload)
     VALUES('sos.requested','identity',own_identity,2,gen_random_uuid(),'{}') RETURNING id INTO emergency_event;
-  INSERT INTO clinzo.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
+  INSERT INTO brealth.notification_intent(recipient_id,event_id,template_key,dedup_key,safe_parameters,expires_at)
     VALUES(own_identity,emergency_event,'ambulance.update',gen_random_uuid()::text,'{}',now()+interval '1 day') RETURNING id INTO emergency_intent;
   EXECUTE 'SET LOCAL ROLE authenticated';
   SELECT public.list_my_notifications() INTO listed;
@@ -60,7 +60,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',other_auth::text,true);
   IF jsonb_array_length(public.list_my_notifications())<>1 THEN RAISE EXCEPTION 'Dismissal changed another inbox'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE id=own_intent)
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE id=own_intent)
     THEN RAISE EXCEPTION 'Inbox deletion removed delivery history'; END IF;
   IF has_function_privilege('anon','public.dismiss_my_notification(uuid)','EXECUTE')
     THEN RAISE EXCEPTION 'Anonymous role can delete notifications'; END IF;

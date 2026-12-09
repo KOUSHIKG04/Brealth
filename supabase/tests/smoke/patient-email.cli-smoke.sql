@@ -6,8 +6,8 @@ DECLARE email_auth uuid := gen_random_uuid(); unconfirmed_auth uuid := gen_rando
 BEGIN
   -- Make the test independent of whether the disposable project is already
   -- enabled; this setting change also rolls back with the fixture.
-  UPDATE clinzo.patient_email_dev_auth SET enabled=false WHERE singleton;
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=false WHERE singleton;
+  UPDATE brealth.patient_email_dev_auth SET enabled=false WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=false WHERE singleton;
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at) VALUES
     (email_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',suffix||'@example.test',now()),
     (unconfirmed_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','unconfirmed-'||suffix||'@example.test',NULL);
@@ -22,7 +22,7 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'Email-only access was allowed before trusted enablement'; END IF;
   EXECUTE 'RESET ROLE';
 
-  UPDATE clinzo.patient_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.patient_email_dev_auth SET enabled=true WHERE singleton;
 
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',email_auth::text,true);

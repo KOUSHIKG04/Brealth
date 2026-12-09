@@ -22,7 +22,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -32,7 +32,7 @@ import { appointment } from "./appointments";
 import { doctor } from "./directory";
 import { identity, patient } from "./identity";
 
-export const consultation = clinzo
+export const consultation = brealth
   .table(
     "consultation",
     {
@@ -98,7 +98,7 @@ export type Consultation = typeof consultation.$inferSelect;
 
 export type NewConsultation = typeof consultation.$inferInsert;
 
-export const vitalObservation = clinzo
+export const vitalObservation = brealth
   .table(
     "vital_observation",
     {
@@ -144,7 +144,7 @@ export type VitalObservation = typeof vitalObservation.$inferSelect;
 
 export type NewVitalObservation = typeof vitalObservation.$inferInsert;
 
-export const clinicalNote = clinzo
+export const clinicalNote = brealth
   .table(
     "clinical_note",
     {
@@ -191,7 +191,7 @@ export type ClinicalNote = typeof clinicalNote.$inferSelect;
 
 export type NewClinicalNote = typeof clinicalNote.$inferInsert;
 
-export const consultationDiagnosis = clinzo
+export const consultationDiagnosis = brealth
   .table(
     "consultation_diagnosis",
     {
@@ -235,7 +235,7 @@ export type ConsultationDiagnosis = typeof consultationDiagnosis.$inferSelect;
 export type NewConsultationDiagnosis =
   typeof consultationDiagnosis.$inferInsert;
 
-export const clinicalAttachment = clinzo
+export const clinicalAttachment = brealth
   .table(
     "clinical_attachment",
     {
@@ -285,7 +285,7 @@ export type ClinicalAttachment = typeof clinicalAttachment.$inferSelect;
 
 export type NewClinicalAttachment = typeof clinicalAttachment.$inferInsert;
 
-export const followupRecommendation = clinzo
+export const followupRecommendation = brealth
   .table(
     "followup_recommendation",
     {

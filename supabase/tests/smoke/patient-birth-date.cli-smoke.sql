@@ -4,7 +4,7 @@ DO $$
 DECLARE user_id uuid := gen_random_uuid(); detail jsonb; family_id uuid; denied boolean;
   dob date := date '2000-10-09'; suffix text := replace(gen_random_uuid()::text,'-','');
 BEGIN
-  UPDATE clinzo.patient_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.patient_email_dev_auth SET enabled=true WHERE singleton;
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at)
     VALUES(user_id,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',suffix||'@example.test',now());
   EXECUTE 'SET LOCAL ROLE authenticated';
