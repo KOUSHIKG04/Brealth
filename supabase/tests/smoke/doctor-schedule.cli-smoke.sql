@@ -5,7 +5,7 @@ DECLARE u uuid := gen_random_uuid(); suffix text := replace(gen_random_uuid()::t
   profile jsonb; practice_id uuid; settings jsonb; denied boolean;
   future_day date; doctor_timezone text; clinic_session uuid; online_session uuid; home_session uuid; clinic_service uuid; selected_sessions uuid[];
 BEGIN
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at)
     VALUES(u,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',suffix||'@example.test',now());
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -39,7 +39,7 @@ BEGIN
   BEGIN PERFORM public.save_my_schedule_preferences(practice_id,settings,0); EXCEPTION WHEN SQLSTATE 'PT409' THEN denied:=true; END;
   IF NOT denied THEN RAISE EXCEPTION 'Stale schedule overwrite succeeded'; END IF;
   EXECUTE 'RESET ROLE';
-  PERFORM clinzo.record_manual_credential_review('doctor',(profile->'doctor'->>'id')::uuid,'verified','fixture-company','fixture-evidence');
+  PERFORM brealth.record_manual_credential_review('doctor',(profile->'doctor'->>'id')::uuid,'verified','fixture-company','fixture-evidence');
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',u::text,true);
   IF public.set_my_doctor_presence(true) IS DISTINCT FROM true OR public.get_my_doctor_presence() IS DISTINCT FROM true THEN
@@ -54,9 +54,9 @@ BEGIN
   home_session:=public.publish_doctor_service_session(practice_id,'home',
     (future_day+time '11:00') AT TIME ZONE doctor_timezone,(future_day+time '12:00') AT TIME ZONE doctor_timezone,60,40000,'INR');
   EXECUTE 'RESET ROLE';
-  IF (SELECT count(*) FROM clinzo.session WHERE id IN (clinic_session,online_session,home_session))<>3 THEN
+  IF (SELECT count(*) FROM brealth.session WHERE id IN (clinic_session,online_session,home_session))<>3 THEN
     RAISE EXCEPTION 'Three service blocks on one day were not published'; END IF;
-  SELECT practice_service_id INTO clinic_service FROM clinzo.session_service WHERE session_id=clinic_session;
+  SELECT practice_service_id INTO clinic_service FROM brealth.session_service WHERE session_id=clinic_session;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',u::text,true);
   IF public.get_public_practice_bio(practice_id,clinic_service) <> 'Updated biography for patient view' THEN
@@ -78,8 +78,8 @@ BEGIN
   ],15,25000,'INR');
   EXECUTE 'RESET ROLE';
   IF cardinality(selected_sessions)<>2 OR
-    (SELECT count(*) FROM clinzo.appointment_window WHERE session_id=ANY(selected_sessions))<>2 OR
-    EXISTS(SELECT 1 FROM clinzo.appointment_window
+    (SELECT count(*) FROM brealth.appointment_window WHERE session_id=ANY(selected_sessions))<>2 OR
+    EXISTS(SELECT 1 FROM brealth.appointment_window
       WHERE session_id=ANY(selected_sessions)
         AND starts_at=(future_day+time '13:15') AT TIME ZONE doctor_timezone) THEN
     RAISE EXCEPTION 'Manual slot selection published an unselected time'; END IF;
@@ -117,7 +117,7 @@ BEGIN
   ],15,25000,'INR');
   EXECUTE 'RESET ROLE';
   IF cardinality(selected_sessions)<>1 OR
-    (SELECT count(*) FROM clinzo.appointment_window
+    (SELECT count(*) FROM brealth.appointment_window
       WHERE session_id=ANY(selected_sessions)
         AND (ends_at AT TIME ZONE doctor_timezone)=((future_day+2)::timestamp))<>1 THEN
     RAISE EXCEPTION 'A slot ending exactly at midnight was not published'; END IF;

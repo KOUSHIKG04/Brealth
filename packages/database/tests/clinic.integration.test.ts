@@ -22,7 +22,7 @@ test.skipIf(!enabled)(
     const [access] = await db!`
     select has_function_privilege('anon','public.list_clinic_slots(timestamptz,integer)','EXECUTE') as public_slots,
       has_function_privilege('anon','public.book_clinic_appointment(uuid,uuid,uuid,text,uuid)','EXECUTE') as anon_booking,
-      has_function_privilege('authenticated','clinzo.record_manual_credential_review(text,uuid,text,text,text)','EXECUTE') as self_review,
+      has_function_privilege('authenticated','brealth.record_manual_credential_review(text,uuid,text,text,text)','EXECUTE') as self_review,
       has_function_privilege('authenticated','public.complete_onboarding(text,jsonb)','EXECUTE') as self_onboard`;
     expect(access?.public_slots).toBe(true);
     expect(access?.anon_booking).toBe(false);
@@ -79,11 +79,11 @@ test.skipIf(!enabled)(
         expect(doctorProfile?.profile?.doctor?.id).toBe(doctorId);
         await tx`reset role`;
 
-        await tx`select clinzo.record_manual_credential_review('doctor',${doctorId}::uuid,
+        await tx`select brealth.record_manual_credential_review('doctor',${doctorId}::uuid,
         'verified','fixture-reviewer','fixture-evidence')`;
         const timezone =
           new Date().getUTCHours() >= 22 ? "Pacific/Honolulu" : "UTC";
-        await tx`update clinzo.doctor set booking_timezone=${timezone} where id=${doctorId}::uuid`;
+        await tx`update brealth.doctor set booking_timezone=${timezone} where id=${doctorId}::uuid`;
 
         await tx`set local role authenticated`;
         await tx`select set_config('request.jwt.claim.sub',${doctorAuthId},true)`;

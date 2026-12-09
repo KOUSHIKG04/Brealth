@@ -23,7 +23,7 @@ DECLARE
 BEGIN
   IF has_function_privilege('anon',
       'public.update_facility_bed_inventory(uuid,uuid,integer,integer,integer,bigint)','EXECUTE')
-    OR has_table_privilege('authenticated','clinzo.facility_bed_inventory','SELECT') THEN
+    OR has_table_privilege('authenticated','brealth.facility_bed_inventory','SELECT') THEN
     RAISE EXCEPTION 'Inventory API/table grant is too broad';
   END IF;
 
@@ -43,15 +43,15 @@ BEGIN
   owner_identity := (owner_profile->>'identity_id')::uuid;
   org_id := (owner_profile->'memberships'->0->>'organization_id')::uuid;
   EXECUTE 'RESET ROLE';
-  SELECT id INTO facility_id FROM clinzo.facility WHERE organization_id=org_id LIMIT 1;
-  SELECT id INTO bed_type_id FROM clinzo.bed_type WHERE code='general_ward';
-  SELECT id INTO portal_bed_type_id FROM clinzo.bed_type WHERE code='private_room';
+  SELECT id INTO facility_id FROM brealth.facility WHERE organization_id=org_id LIMIT 1;
+  SELECT id INTO bed_type_id FROM brealth.bed_type WHERE code='general_ward';
+  SELECT id INTO portal_bed_type_id FROM brealth.bed_type WHERE code='private_room';
   IF facility_id IS NULL OR bed_type_id IS NULL OR portal_bed_type_id IS NULL THEN
     RAISE EXCEPTION 'Inventory fixture setup failed';
   END IF;
   -- Inventory is available only after company approval. This fixture tests
   -- inventory behavior after that approval, without persisting the change.
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=facility_id;
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=facility_id;
 
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at)
     VALUES
@@ -59,9 +59,9 @@ BEGIN
       portal_auth::text||'@fixture.example',now()),
     (unverified_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',
       unverified_auth::text||'@fixture.example',NULL);
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',portal_auth::text,'Fixture Portal Admin') RETURNING id INTO portal_identity;
-  INSERT INTO clinzo.organization_member(identity_id,organization_id,facility_id,role)
+  INSERT INTO brealth.organization_member(identity_id,organization_id,facility_id,role)
     VALUES(portal_identity,org_id,facility_id,'facility_admin');
 
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -144,7 +144,7 @@ BEGIN
   SELECT public.complete_onboarding('patient','{"full_name":"Inventory Fixture Receptionist"}'::jsonb)
     INTO receptionist_profile;
   EXECUTE 'RESET ROLE';
-  INSERT INTO clinzo.organization_member(identity_id,organization_id,facility_id,role)
+  INSERT INTO brealth.organization_member(identity_id,organization_id,facility_id,role)
     VALUES((receptionist_profile->>'identity_id')::uuid,org_id,facility_id,'receptionist');
 
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -178,9 +178,9 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'Unrelated identity could update inventory'; END IF;
   EXECUTE 'RESET ROLE';
 
-  IF (SELECT count(*) FROM clinzo.domain_event WHERE aggregate_type='facility_bed_inventory'
+  IF (SELECT count(*) FROM brealth.domain_event WHERE aggregate_type='facility_bed_inventory'
     AND aggregate_id=inventory_id)<>2
-    OR (SELECT count(*) FROM clinzo.audit_log WHERE resource_type='facility_bed_inventory'
+    OR (SELECT count(*) FROM brealth.audit_log WHERE resource_type='facility_bed_inventory'
       AND resource_id=inventory_id AND action='inventory.updated')<>2 THEN
     RAISE EXCEPTION 'Inventory event/audit history missing';
   END IF;

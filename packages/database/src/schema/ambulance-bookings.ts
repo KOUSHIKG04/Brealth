@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -32,7 +32,7 @@ import { guestEmergencySession } from "./emergency";
 import { identity, patient } from "./identity";
 import { facility } from "./organizations";
 
-export const ambulanceBooking = clinzo
+export const ambulanceBooking = brealth
   .table(
     "ambulance_booking",
     {
@@ -150,7 +150,7 @@ export type AmbulanceBooking = typeof ambulanceBooking.$inferSelect;
 
 export type NewAmbulanceBooking = typeof ambulanceBooking.$inferInsert;
 
-export const bookingCapability = clinzo
+export const bookingCapability = brealth
   .table(
     "booking_capability",
     {
@@ -189,7 +189,7 @@ export type BookingCapability = typeof bookingCapability.$inferSelect;
 
 export type NewBookingCapability = typeof bookingCapability.$inferInsert;
 
-export const bookingDestinationChange = clinzo
+export const bookingDestinationChange = brealth
   .table(
     "booking_destination_change",
     {

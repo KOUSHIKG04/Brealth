@@ -149,7 +149,7 @@ export function AmbulanceBookingForm({
 
           {googleHospitals.length ? (
             <Text variant="body" style={s.bookingMessage}>
-              Google-listed destinations are external; Clinzo verification and
+              Google-listed destinations are external; Brealth verification and
               bed availability are not provided.
             </Text>
           ) : null}

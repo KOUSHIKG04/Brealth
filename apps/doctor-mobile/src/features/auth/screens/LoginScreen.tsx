@@ -76,10 +76,7 @@ export default function LoginScreen() {
         <Text variant="screenTitle" style={styles.heading}>
           Welcome to{" "}
           <Text variant="inherit" style={styles.brand}>
-            Clinzo
-            <Text variant="body" style={styles.plus}>
-              +
-            </Text>
+            Brealth
           </Text>
         </Text>
         <Text variant="bodySmall" style={styles.tagline}>
@@ -124,7 +121,6 @@ const styles = StyleSheet.create({
   modeTextActive: { color: colors.white },
   heading: { color: colors.black },
   brand: { color: colors.patient.primaryDark },
-  plus: { fontSize: 16 },
   tagline: { marginTop: 4, fontStyle: "italic", color: colors.black },
   doctor: { width: 268, height: 194, marginTop: 28 },
   choices: { width: "100%", maxWidth: 296, marginTop: 36, gap: 14 },

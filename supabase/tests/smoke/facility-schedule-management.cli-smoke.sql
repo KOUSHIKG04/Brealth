@@ -14,7 +14,7 @@ BEGIN
     (doctor3_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-doctor-'||doctor3_auth||'@example.test',now()),
     (reviewer_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-reviewer-'||reviewer_auth||'@example.test',now()),
     (outsider_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','facility-outsider-'||outsider_auth||'@example.test',now());
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',owner_auth::text,true);
   facility_id:=public.register_my_care_facility(jsonb_build_object('name','Association Fixture Hospital',
@@ -29,10 +29,10 @@ BEGIN
     WHERE (h->>'id')::uuid=facility_id) THEN
     RAISE EXCEPTION 'Unverified hospital exposed to patients'; END IF;
   EXECUTE 'RESET ROLE';
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=facility_id;
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=facility_id;
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',doctor_auth::text,'Dr. Association Fixture') RETURNING id INTO doctor_identity;
-  INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
+  INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,
     practice_started_on,credential_status)
     VALUES(doctor_identity,'DOC-'||gen_random_uuid(),'Dr. Association Fixture','Fixture Council',gen_random_uuid()::text,
       '2020-01-01','pending') RETURNING id INTO fixture_doctor_id;
@@ -43,7 +43,7 @@ BEGIN
     RAISE EXCEPTION 'Verified facility missing from doctor picker'; END IF;
   request_id:=public.request_my_doctor_facility(facility_id);
   EXECUTE 'RESET ROLE';
-  IF EXISTS(SELECT 1 FROM clinzo.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
+  IF EXISTS(SELECT 1 FROM brealth.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
     RAISE EXCEPTION 'Request linked doctor before review'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',outsider_auth::text,true);
@@ -59,16 +59,16 @@ BEGIN
     RAISE EXCEPTION 'Owner cannot see incoming request'; END IF;
   PERFORM public.decide_my_facility_doctor_request(request_id,true,NULL);
   EXECUTE 'RESET ROLE';
-  IF EXISTS(SELECT 1 FROM clinzo.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
+  IF EXISTS(SELECT 1 FROM brealth.doctor_facility WHERE doctor_facility.doctor_id=fixture_doctor_id) THEN
     RAISE EXCEPTION 'Facility approval bypassed company credential review'; END IF;
-  UPDATE clinzo.doctor SET credential_status='verified' WHERE id=fixture_doctor_id;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor_facility
+  UPDATE brealth.doctor SET credential_status='verified' WHERE id=fixture_doctor_id;
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor_facility
     WHERE doctor_facility.doctor_id=fixture_doctor_id AND doctor_facility.facility_id=facility_id AND active) THEN
     RAISE EXCEPTION 'Both approvals did not activate doctor practice'; END IF;
 
 
-  SELECT id INTO practice FROM clinzo.doctor_facility WHERE doctor_id=fixture_doctor_id AND doctor_facility.facility_id=facility_id;
-  SELECT booking_timezone INTO zone FROM clinzo.doctor WHERE id=fixture_doctor_id;
+  SELECT id INTO practice FROM brealth.doctor_facility WHERE doctor_id=fixture_doctor_id AND doctor_facility.facility_id=facility_id;
+  SELECT booking_timezone INTO zone FROM brealth.doctor WHERE id=fixture_doctor_id;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',owner_auth::text,true);
   settings:=public.save_my_schedule_preferences(practice,jsonb_build_object('working_days',jsonb_build_array(1,2,3,4,5,6,7),
@@ -151,11 +151,11 @@ BEGIN
     SELECT item INTO home_slot FROM jsonb_array_elements(public.list_practice_clinic_slots(practice,NULL,now(),100)) item WHERE (item->>'starts_at')::timestamptz=(future_day+time '13:00') AT TIME ZONE zone;
     booking:=public.book_clinic_appointment(patient,(online_slot->>'window_id')::uuid,(online_slot->>'practice_service_id')::uuid,'Shared online first',gen_random_uuid());
     EXECUTE 'RESET ROLE';
-    IF (SELECT status FROM clinzo.appointment WHERE id=booking)<>'confirmed' THEN RAISE EXCEPTION 'First online booking was not auto-confirmed'; END IF;
+    IF (SELECT status FROM brealth.appointment WHERE id=booking)<>'confirmed' THEN RAISE EXCEPTION 'First online booking was not auto-confirmed'; END IF;
     EXECUTE 'SET LOCAL ROLE authenticated';
     booking:=public.book_clinic_appointment(patient,(clinic_slot->>'window_id')::uuid,(clinic_slot->>'practice_service_id')::uuid,'Shared clinic second',gen_random_uuid());
     EXECUTE 'RESET ROLE';
-    IF (SELECT status FROM clinzo.appointment WHERE id=booking)<>'confirmed' THEN RAISE EXCEPTION 'Second mixed-mode booking was not auto-confirmed'; END IF;
+    IF (SELECT status FROM brealth.appointment WHERE id=booking)<>'confirmed' THEN RAISE EXCEPTION 'Second mixed-mode booking was not auto-confirmed'; END IF;
     EXECUTE 'SET LOCAL ROLE authenticated';
     denied:=false;
     BEGIN PERFORM public.book_clinic_appointment(patient,(home_slot->>'window_id')::uuid,(home_slot->>'practice_service_id')::uuid,'Blocked home booking',gen_random_uuid());
@@ -164,18 +164,18 @@ BEGIN
     SELECT item INTO extra_slot FROM jsonb_array_elements(public.list_practice_clinic_slots(practice,NULL,now(),100)) item WHERE (item->>'starts_at')::timestamptz=(future_day+time '10:30') AT TIME ZONE zone;
     booking:=public.book_clinic_appointment(patient,(extra_slot->>'window_id')::uuid,(extra_slot->>'practice_service_id')::uuid,'Shared third booking',gen_random_uuid());
     EXECUTE 'RESET ROLE';
-    IF (SELECT status FROM clinzo.appointment WHERE id=booking)<>'pending' THEN RAISE EXCEPTION 'Combined daily auto-confirm limit exceeded'; END IF;
-    IF NOT EXISTS(SELECT 1 FROM clinzo.domain_event WHERE aggregate_id=booking AND event_type='appointment.requested') THEN RAISE EXCEPTION 'Over-limit request event missing'; END IF;
+    IF (SELECT status FROM brealth.appointment WHERE id=booking)<>'pending' THEN RAISE EXCEPTION 'Combined daily auto-confirm limit exceeded'; END IF;
+    IF NOT EXISTS(SELECT 1 FROM brealth.domain_event WHERE aggregate_id=booking AND event_type='appointment.requested') THEN RAISE EXCEPTION 'Over-limit request event missing'; END IF;
     EXECUTE 'SET LOCAL ROLE authenticated';
   END;
 
 
   EXECUTE 'RESET ROLE';
   -- Reception staff can check patients in, but cannot change doctor preferences.
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',doctor2_auth::text,'Reception Schedule Fixture') RETURNING id INTO doctor2_identity;
-  INSERT INTO clinzo.organization_member(identity_id,organization_id,facility_id,role)
-    SELECT doctor2_identity,f.organization_id,f.id,'receptionist' FROM clinzo.facility f WHERE f.id=facility_id;
+  INSERT INTO brealth.organization_member(identity_id,organization_id,facility_id,role)
+    SELECT doctor2_identity,f.organization_id,f.id,'receptionist' FROM brealth.facility f WHERE f.id=facility_id;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor2_auth::text,true);
   denied:=false;
@@ -189,7 +189,7 @@ BEGIN
     'kind','hospital','address','Other Fixture Street Bengaluru','locality','Fixture Area','city','Bengaluru',
     'state','Karnataka','pincode','560001','latitude',12.9,'longitude',77.5,'offersBeds',false,'bedTypeCodes','[]'::jsonb));
   EXECUTE 'RESET ROLE';
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=other_facility;
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=other_facility;
   EXECUTE 'SET LOCAL ROLE authenticated';
   denied:=false;
   BEGIN PERFORM public.get_my_schedule_preferences(practice); EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
@@ -199,7 +199,7 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'Other hospital edited unrelated schedule'; END IF;
   EXECUTE 'RESET ROLE';
   -- Deactivating the association immediately removes hospital edit access.
-  UPDATE clinzo.doctor_facility SET active=false WHERE id=practice;
+  UPDATE brealth.doctor_facility SET active=false WHERE id=practice;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',owner_auth::text,true);
   denied:=false;

@@ -23,23 +23,23 @@ BEGIN
  practice:=(public.list_my_practices()->0->>'practice_id')::uuid;
  doctor_key:=(profile->'doctor'->>'id')::uuid;
  EXECUTE 'RESET ROLE';
- PERFORM clinzo.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
- UPDATE clinzo.doctor SET booking_timezone='UTC' WHERE id=doctor_key;
- UPDATE clinzo.facility SET verification_status='verified' WHERE id=(SELECT facility_id FROM clinzo.doctor_facility WHERE id=practice);
- INSERT INTO clinzo.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,clinic_app_daily_limit,clinic_walkin_daily_limit)
+ PERFORM brealth.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
+ UPDATE brealth.doctor SET booking_timezone='UTC' WHERE id=doctor_key;
+ UPDATE brealth.facility SET verification_status='verified' WHERE id=(SELECT facility_id FROM brealth.doctor_facility WHERE id=practice);
+ INSERT INTO brealth.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,clinic_app_daily_limit,clinic_walkin_daily_limit)
  VALUES(practice,ARRAY[1,2,3,4,5]::smallint[],'09:00','17:00',15,10,10,true,10,false,50000,0,10)
  ON CONFLICT(doctor_facility_id) DO UPDATE SET walkin_daily_limit=10,clinic_app_daily_limit=0,clinic_walkin_daily_limit=10;
  -- Singleton changes below are transaction-local and roll back with the fixtures.
- UPDATE clinzo.appointment_billing_config SET enabled=true,mode='test' WHERE singleton;
+ UPDATE brealth.appointment_billing_config SET enabled=true,mode='test' WHERE singleton;
  EXECUTE 'SET LOCAL ROLE authenticated';
  session_key:=public.publish_clinic_session(practice,start_at,start_at+interval '1 hour',15,50000,'INR');
  PERFORM set_config('request.jwt.claim.sub',outsider_auth::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',outsider_auth,'role','authenticated')::text,true);
  PERFORM public.complete_onboarding('patient','{"full_name":"Audit Reception Security Outsider"}'::jsonb);
  EXECUTE 'RESET ROLE';
- SELECT ss.practice_service_id INTO service_key FROM clinzo.session_service ss WHERE ss.session_id=session_key;
- SELECT id INTO window_one FROM clinzo.appointment_window WHERE session_id=session_key ORDER BY starts_at LIMIT 1;
- SELECT id INTO window_two FROM clinzo.appointment_window WHERE session_id=session_key ORDER BY starts_at OFFSET 1 LIMIT 1;
+ SELECT ss.practice_service_id INTO service_key FROM brealth.session_service ss WHERE ss.session_id=session_key;
+ SELECT id INTO window_one FROM brealth.appointment_window WHERE session_id=session_key ORDER BY starts_at LIMIT 1;
+ SELECT id INTO window_two FROM brealth.appointment_window WHERE session_id=session_key ORDER BY starts_at OFFSET 1 LIMIT 1;
  IF window_one IS NULL OR window_two IS NULL THEN RAISE EXCEPTION 'Missing synthetic reception windows'; END IF;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',staff_auth::text,true);
@@ -67,8 +67,8 @@ BEGIN
    OR has_function_privilege('anon','public.get_portal_appointment_payment_summaries(uuid[])','EXECUTE') THEN
    RAISE EXCEPTION 'Unexpected financial function grant'; END IF;
  EXECUTE 'RESET ROLE';
- IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=booking_key AND status='pending' AND confirmation_payment_pending AND confirmed_at IS NULL)
-   OR EXISTS(SELECT 1 FROM clinzo.queue_entry WHERE appointment_id=booking_key) THEN
+ IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=booking_key AND status='pending' AND confirmation_payment_pending AND confirmed_at IS NULL)
+   OR EXISTS(SELECT 1 FROM brealth.queue_entry WHERE appointment_id=booking_key) THEN
    RAISE EXCEPTION 'Unpaid hold became confirmed or queued'; END IF;
  -- Trusted synthetic provider setup only. No HTTP request or external payment.
  order_key:='order_'||replace(prepared->>'id','-','');
@@ -83,16 +83,16 @@ BEGIN
  details:=public.get_appointment_billing(booking_key);
  IF details->>'due_minor' IS DISTINCT FROM '50000' THEN RAISE EXCEPTION 'Authorization counted as received money'; END IF;
  EXECUTE 'RESET ROLE';
- IF EXISTS(SELECT 1 FROM clinzo.queue_entry WHERE appointment_id=booking_key) THEN RAISE EXCEPTION 'Authorization created a queue entry'; END IF;
+ IF EXISTS(SELECT 1 FROM brealth.queue_entry WHERE appointment_id=booking_key) THEN RAISE EXCEPTION 'Authorization created a queue entry'; END IF;
  PERFORM public.appointment_provider_command('payment',jsonb_build_object('mode','test','entity',jsonb_build_object('id',payment_key,'order_id',order_key,'amount',50000,'currency','INR','status','captured','captured',true)));
  EXECUTE 'SET LOCAL ROLE authenticated';
  details:=public.get_appointment_billing(booking_key);
  IF details->>'due_minor' IS DISTINCT FROM '0' OR details->>'captured_minor' IS DISTINCT FROM '50000' THEN RAISE EXCEPTION 'Capture failed to settle balance'; END IF;
  EXECUTE 'RESET ROLE';
- IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=booking_key AND status='confirmed' AND NOT confirmation_payment_pending)
-   OR (SELECT count(*) FROM clinzo.queue_entry WHERE appointment_id=booking_key)<>1 THEN
+ IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=booking_key AND status='confirmed' AND NOT confirmation_payment_pending)
+   OR (SELECT count(*) FROM brealth.queue_entry WHERE appointment_id=booking_key)<>1 THEN
    RAISE EXCEPTION 'Capture did not confirm exactly one queue entry'; END IF;
- INSERT INTO clinzo.appointment_payment_attempt(charge_id,amount_minor,status,created_at)
+ INSERT INTO brealth.appointment_payment_attempt(charge_id,amount_minor,status,created_at)
    SELECT (prepared->>'charge_id')::uuid,50000,'failed',now()+interval '1 second' FROM generate_series(1,52);
  EXECUTE 'SET LOCAL ROLE authenticated';
  history:=public.list_portal_appointment_transactions();
@@ -121,8 +121,8 @@ BEGIN
    OR public.prepare_portal_walk_in_booking(booking_input)->>'appointment_id' IS DISTINCT FROM cash_id::text THEN
    RAISE EXCEPTION 'Cash confirmation/replay failed'; END IF;
  EXECUTE 'RESET ROLE';
- IF (SELECT count(*) FROM clinzo.appointment_payment_attempt WHERE charge_id=clinzo.appointment_charge_id(cash_id))<>1
-   OR (SELECT count(*) FROM clinzo.queue_entry WHERE appointment_id=cash_id)<>1 THEN RAISE EXCEPTION 'Cash retry duplicated receipt or queue'; END IF;
+ IF (SELECT count(*) FROM brealth.appointment_payment_attempt WHERE charge_id=brealth.appointment_charge_id(cash_id))<>1
+   OR (SELECT count(*) FROM brealth.queue_entry WHERE appointment_id=cash_id)<>1 THEN RAISE EXCEPTION 'Cash retry duplicated receipt or queue'; END IF;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',outsider_auth::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',outsider_auth,'role','authenticated')::text,true);

@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -31,7 +31,7 @@ import { ambulanceBooking } from "./ambulance-bookings";
 import { identity } from "./identity";
 import { appointment } from "./appointments";
 
-export const fareQuote = clinzo
+export const fareQuote = brealth
   .table(
     "fare_quote",
     {
@@ -88,7 +88,7 @@ export type FareQuote = typeof fareQuote.$inferSelect;
 
 export type NewFareQuote = typeof fareQuote.$inferInsert;
 
-export const payment = clinzo
+export const payment = brealth
   .table(
     "payment",
     {
@@ -177,7 +177,7 @@ export type Payment = typeof payment.$inferSelect;
 
 export type NewPayment = typeof payment.$inferInsert;
 
-export const companyFinanceMember = clinzo
+export const companyFinanceMember = brealth
   .table("company_finance_member", {
     identity_id: uuid("identity_id")
       .primaryKey()
@@ -186,7 +186,7 @@ export const companyFinanceMember = clinzo
   })
   .enableRLS();
 
-export const marketplacePaymentConfig = clinzo
+export const marketplacePaymentConfig = brealth
   .table(
     "marketplace_payment_config",
     {
@@ -226,7 +226,7 @@ export const marketplacePaymentConfig = clinzo
   )
   .enableRLS();
 
-export const payoutRecipient = clinzo
+export const payoutRecipient = brealth
   .table(
     "payout_recipient",
     {
@@ -277,7 +277,7 @@ export const payoutRecipient = clinzo
   )
   .enableRLS();
 
-export const ambulancePaymentAttempt = clinzo
+export const ambulancePaymentAttempt = brealth
   .table(
     "ambulance_payment_attempt",
     {
@@ -308,7 +308,7 @@ export const ambulancePaymentAttempt = clinzo
   )
   .enableRLS();
 
-export const payoutEntry = clinzo
+export const payoutEntry = brealth
   .table(
     "payout_entry",
     {
@@ -411,7 +411,7 @@ export const payoutEntry = clinzo
   )
   .enableRLS();
 
-export const payoutReversal = clinzo
+export const payoutReversal = brealth
   .table(
     "payout_reversal",
     {
@@ -439,7 +439,7 @@ export const payoutReversal = clinzo
   )
   .enableRLS();
 
-export const cashCommissionReceipt = clinzo
+export const cashCommissionReceipt = brealth
   .table(
     "cash_commission_receipt",
     {
@@ -476,7 +476,7 @@ export const cashCommissionReceipt = clinzo
   )
   .enableRLS();
 
-export const refund = clinzo
+export const refund = brealth
   .table(
     "refund",
     {
@@ -526,7 +526,7 @@ export type Refund = typeof refund.$inferSelect;
 
 export type NewRefund = typeof refund.$inferInsert;
 
-export const providerEvent = clinzo
+export const providerEvent = brealth
   .table(
     "provider_event",
     {
@@ -565,7 +565,7 @@ export type ProviderEvent = typeof providerEvent.$inferSelect;
 
 export type NewProviderEvent = typeof providerEvent.$inferInsert;
 
-export const appointmentBillingConfig = clinzo
+export const appointmentBillingConfig = brealth
   .table(
     "appointment_billing_config",
     {
@@ -594,7 +594,7 @@ export const appointmentBillingConfig = clinzo
   )
   .enableRLS();
 
-export const appointmentCharge = clinzo
+export const appointmentCharge = brealth
   .table(
     "appointment_charge",
     {
@@ -644,7 +644,7 @@ export const appointmentCharge = clinzo
   )
   .enableRLS();
 
-export const appointmentPaymentAttempt = clinzo
+export const appointmentPaymentAttempt = brealth
   .table(
     "appointment_payment_attempt",
     {
@@ -694,7 +694,7 @@ export const appointmentPaymentAttempt = clinzo
   )
   .enableRLS();
 
-export const appointmentRefundRequest = clinzo
+export const appointmentRefundRequest = brealth
   .table(
     "appointment_refund_request",
     {
@@ -748,7 +748,7 @@ export const appointmentRefundRequest = clinzo
   )
   .enableRLS();
 
-export const appointmentRefundJob = clinzo
+export const appointmentRefundJob = brealth
   .table(
     "appointment_refund_job",
     {
@@ -783,7 +783,7 @@ export const appointmentRefundJob = clinzo
   )
   .enableRLS();
 
-export const appointmentPaymentEvent = clinzo
+export const appointmentPaymentEvent = brealth
   .table("appointment_payment_event", {
     event_id: text("event_id").primaryKey(),
     digest: text("digest").notNull(),

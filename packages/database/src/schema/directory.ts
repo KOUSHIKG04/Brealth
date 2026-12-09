@@ -22,7 +22,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -31,7 +31,7 @@ import {
 import { identity } from "./identity";
 import { facility } from "./organizations";
 
-export const doctor = clinzo
+export const doctor = brealth
   .table(
     "doctor",
     {
@@ -88,7 +88,7 @@ export type Doctor = typeof doctor.$inferSelect;
 
 export type NewDoctor = typeof doctor.$inferInsert;
 
-export const specialty = clinzo
+export const specialty = brealth
   .table(
     "specialty",
     {
@@ -117,7 +117,7 @@ export type Specialty = typeof specialty.$inferSelect;
 
 export type NewSpecialty = typeof specialty.$inferInsert;
 
-export const symptom = clinzo
+export const symptom = brealth
   .table(
     "symptom",
     {
@@ -146,7 +146,7 @@ export type Symptom = typeof symptom.$inferSelect;
 
 export type NewSymptom = typeof symptom.$inferInsert;
 
-export const symptomSpecialty = clinzo
+export const symptomSpecialty = brealth
   .table(
     "symptom_specialty",
     {
@@ -185,7 +185,7 @@ export type SymptomSpecialty = typeof symptomSpecialty.$inferSelect;
 
 export type NewSymptomSpecialty = typeof symptomSpecialty.$inferInsert;
 
-export const doctorSpecialty = clinzo
+export const doctorSpecialty = brealth
   .table(
     "doctor_specialty",
     {
@@ -222,7 +222,7 @@ export type DoctorSpecialty = typeof doctorSpecialty.$inferSelect;
 
 export type NewDoctorSpecialty = typeof doctorSpecialty.$inferInsert;
 
-export const doctorLanguage = clinzo
+export const doctorLanguage = brealth
   .table(
     "doctor_language",
     {
@@ -256,7 +256,7 @@ export type DoctorLanguage = typeof doctorLanguage.$inferSelect;
 
 export type NewDoctorLanguage = typeof doctorLanguage.$inferInsert;
 
-export const doctorFacility = clinzo
+export const doctorFacility = brealth
   .table(
     "doctor_facility",
     {
@@ -296,7 +296,7 @@ export type DoctorFacility = typeof doctorFacility.$inferSelect;
 
 export type NewDoctorFacility = typeof doctorFacility.$inferInsert;
 
-export const doctorFacilityRequest = clinzo
+export const doctorFacilityRequest = brealth
   .table(
     "doctor_facility_request",
     {
@@ -341,7 +341,7 @@ export const doctorFacilityRequest = clinzo
 
 export type DoctorFacilityRequest = typeof doctorFacilityRequest.$inferSelect;
 
-export const doctorPresence = clinzo
+export const doctorPresence = brealth
   .table("doctor_presence", {
     doctor_id: uuid("doctor_id")
       .primaryKey()
@@ -353,7 +353,7 @@ export const doctorPresence = clinzo
   })
   .enableRLS();
 
-export const doctorSchedulePreferences = clinzo
+export const doctorSchedulePreferences = brealth
   .table(
     "doctor_schedule_preferences",
     {
@@ -483,7 +483,7 @@ export const doctorSchedulePreferences = clinzo
   )
   .enableRLS();
 
-export const practiceService = clinzo
+export const practiceService = brealth
   .table(
     "practice_service",
     {

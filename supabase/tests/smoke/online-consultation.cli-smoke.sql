@@ -26,9 +26,9 @@ BEGIN
     'clinic_name','Online Fixture Clinic','address','123 Fixture Street','latitude',12.9,'longitude',77.5));
   practice_id := (public.list_my_practices()->0->>'practice_id')::uuid;
   EXECUTE 'RESET ROLE';
-  PERFORM clinzo.record_manual_credential_review('doctor',(doctor_profile->'doctor'->>'id')::uuid,
+  PERFORM brealth.record_manual_credential_review('doctor',(doctor_profile->'doctor'->>'id')::uuid,
     'verified','fixture-company','fixture-evidence');
-  UPDATE clinzo.doctor SET booking_timezone=CASE
+  UPDATE brealth.doctor SET booking_timezone=CASE
     WHEN extract(hour FROM starts_at AT TIME ZONE 'UTC') BETWEEN 1 AND 21
     THEN 'UTC' ELSE 'Asia/Kolkata' END
     WHERE id=(doctor_profile->'doctor'->>'id')::uuid;
@@ -43,11 +43,11 @@ BEGIN
   clinic_session_id := public.publish_clinic_session(practice_id,clinic_starts_at,clinic_starts_at+interval '30 minutes',15,25000,'INR');
   PERFORM public.set_clinic_auto_confirm_limit(clinic_session_id,1,1);
   EXECUTE 'RESET ROLE';
-  service_id := (SELECT ps.id FROM clinzo.practice_service ps JOIN clinzo.session_service ss
+  service_id := (SELECT ps.id FROM brealth.practice_service ps JOIN brealth.session_service ss
     ON ss.practice_service_id=ps.id WHERE ss.session_id=online_session_id);
-  clinic_service_id := (SELECT ps.id FROM clinzo.practice_service ps JOIN clinzo.session_service ss
+  clinic_service_id := (SELECT ps.id FROM brealth.practice_service ps JOIN brealth.session_service ss
     ON ss.practice_service_id=ps.id WHERE ss.session_id=clinic_session_id);
-  IF NOT EXISTS(SELECT 1 FROM clinzo.practice_service WHERE id=service_id AND code LIKE 'online-%') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.practice_service WHERE id=service_id AND code LIKE 'online-%') THEN
     RAISE EXCEPTION 'Online service missing'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
@@ -81,30 +81,30 @@ BEGIN
   clinic_second_appointment_id := public.book_clinic_appointment(patient_id,(clinic_second_slot->>'window_id')::uuid,clinic_service_id,
     'Second clinic fixture consultation',gen_random_uuid());
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=appointment_id AND visit_mode='online' AND status='confirmed') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=appointment_id AND visit_mode='online' AND status='confirmed') THEN
     RAISE EXCEPTION 'Online booking did not confirm'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=second_appointment_id AND visit_mode='online' AND status='pending') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=second_appointment_id AND visit_mode='online' AND status='pending') THEN
     RAISE EXCEPTION 'Second online booking should await doctor approval'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=clinic_appointment_id AND visit_mode='clinic' AND status='confirmed')
-    OR NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=clinic_second_appointment_id AND visit_mode='clinic' AND status='pending') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=clinic_appointment_id AND visit_mode='clinic' AND status='confirmed')
+    OR NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=clinic_second_appointment_id AND visit_mode='clinic' AND status='pending') THEN
     RAISE EXCEPTION 'Clinic auto-confirm/request split is incorrect'; END IF;
-  IF EXISTS(SELECT 1 FROM clinzo.domain_event WHERE aggregate_id=appointment_id AND event_type='appointment.requested')
-    OR NOT EXISTS(SELECT 1 FROM clinzo.domain_event WHERE aggregate_id=appointment_id AND event_type='appointment.auto_confirmed')
-    OR NOT EXISTS(SELECT 1 FROM clinzo.domain_event WHERE aggregate_id=second_appointment_id AND event_type='appointment.requested')
-    OR EXISTS(SELECT 1 FROM clinzo.domain_event WHERE aggregate_id=second_appointment_id AND event_type='appointment.auto_confirmed') THEN
+  IF EXISTS(SELECT 1 FROM brealth.domain_event WHERE aggregate_id=appointment_id AND event_type='appointment.requested')
+    OR NOT EXISTS(SELECT 1 FROM brealth.domain_event WHERE aggregate_id=appointment_id AND event_type='appointment.auto_confirmed')
+    OR NOT EXISTS(SELECT 1 FROM brealth.domain_event WHERE aggregate_id=second_appointment_id AND event_type='appointment.requested')
+    OR EXISTS(SELECT 1 FROM brealth.domain_event WHERE aggregate_id=second_appointment_id AND event_type='appointment.auto_confirmed') THEN
     RAISE EXCEPTION 'Auto-confirm/request event routing is incorrect'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE safe_parameters->>'appointment_id'=appointment_id::text
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE safe_parameters->>'appointment_id'=appointment_id::text
       AND template_key='appointment.auto_confirmed')
-    OR EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE safe_parameters->>'appointment_id'=appointment_id::text
+    OR EXISTS(SELECT 1 FROM brealth.notification_intent WHERE safe_parameters->>'appointment_id'=appointment_id::text
       AND template_key='appointment.requested')
-    OR NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE safe_parameters->>'appointment_id'=second_appointment_id::text
+    OR NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE safe_parameters->>'appointment_id'=second_appointment_id::text
       AND template_key='appointment.requested') THEN
     RAISE EXCEPTION 'Auto-confirm/request notifications are incorrect'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE safe_parameters->>'appointment_id'=clinic_appointment_id::text
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE safe_parameters->>'appointment_id'=clinic_appointment_id::text
       AND template_key='appointment.auto_confirmed')
-    OR EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE safe_parameters->>'appointment_id'=clinic_appointment_id::text
+    OR EXISTS(SELECT 1 FROM brealth.notification_intent WHERE safe_parameters->>'appointment_id'=clinic_appointment_id::text
       AND template_key='appointment.requested')
-    OR NOT EXISTS(SELECT 1 FROM clinzo.notification_intent WHERE safe_parameters->>'appointment_id'=clinic_second_appointment_id::text
+    OR NOT EXISTS(SELECT 1 FROM brealth.notification_intent WHERE safe_parameters->>'appointment_id'=clinic_second_appointment_id::text
       AND template_key='appointment.requested') THEN
     RAISE EXCEPTION 'Clinic auto-confirm/request notifications are incorrect'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -141,24 +141,24 @@ BEGIN
   IF jsonb_array_length(public.list_online_messages(appointment_id))<>1 THEN
     RAISE EXCEPTION 'Doctor could not read patient chat'; END IF;
   EXECUTE 'RESET ROLE';
-  SELECT row_version INTO second_version FROM clinzo.appointment WHERE id=second_appointment_id;
+  SELECT row_version INTO second_version FROM brealth.appointment WHERE id=second_appointment_id;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   PERFORM public.transition_clinic_appointment(second_appointment_id,second_version,'approve');
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=second_appointment_id AND status='confirmed') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=second_appointment_id AND status='confirmed') THEN
     RAISE EXCEPTION 'Doctor could not accept the pending online request'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   PERFORM public.start_online_appointment(appointment_id);
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.consultation c WHERE c.appointment_id=smoke.appointment_id AND c.status='active') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.consultation c WHERE c.appointment_id=smoke.appointment_id AND c.status='active') THEN
     RAISE EXCEPTION 'Online consultation did not start'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   PERFORM public.complete_online_appointment(appointment_id,'Fixture signed assessment');
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=appointment_id AND status='completed') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=appointment_id AND status='completed') THEN
     RAISE EXCEPTION 'Online consultation did not complete'; END IF;
   EXECUTE 'RESET ROLE';
 END $$;

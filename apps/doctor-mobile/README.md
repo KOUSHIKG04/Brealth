@@ -20,7 +20,7 @@ Only **Save Profile** persists the practice address and coordinates through exis
 
 Android requires `GOOGLE_MAPS_ANDROID_API_KEY` in `.env.local` and the EAS development
 environment. Enable Maps SDK for Android and restrict the key to
-`com.clinzo.doctor.dev` and its development signing SHA-1. The native `expo-maps`
+`com.brealth.doctor.dev` and its development signing SHA-1. The native `expo-maps`
 module requires a new development APK. iOS uses Apple Maps.
 
 ```powershell

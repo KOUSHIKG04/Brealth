@@ -15,7 +15,7 @@ export default function SetupScreen() {
         <Text variant="pageHeadline" style={styles.title}>
           Welcome to{" "}
           <Text variant="inherit" style={styles.brand}>
-            Clinzo⁺
+            Brealth
           </Text>
         </Text>
         <Text variant="sectionHeading" style={styles.caption}>

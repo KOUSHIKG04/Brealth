@@ -150,7 +150,7 @@ export function prescriptionHtml(
         ? `Consultation completed ${escapeHtml(formatDisplayDate(record.signed_at))}.`
         : "Consultation not yet completed."
     }
-    Copy generated from your Clinzo health record. Follow your doctor's instructions and consult them before changing any medicine.
+    Copy generated from your Brealth health record. Follow your doctor's instructions and consult them before changing any medicine.
   </footer>
 </body></html>`;
 }

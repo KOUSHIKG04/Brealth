@@ -67,7 +67,7 @@ export function SettingsScreen() {
         },
         {
           title: "Log Out",
-          subtitle: "Sign out of your Clinzo doctor account",
+          subtitle: "Sign out of your Brealth doctor account",
           icon: LogOut,
         },
       ].map(({ title, subtitle, icon: Icon }) => (

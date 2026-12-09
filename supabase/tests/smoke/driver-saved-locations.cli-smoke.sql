@@ -6,12 +6,12 @@ BEGIN
  INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at) VALUES
  (a,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','personal-address-'||a||'@example.test',now()),
  (b,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','personal-address-'||b||'@example.test',now());
- INSERT INTO clinzo.identity(issuer,subject,display_name) VALUES('supabase',a::text,'Personal address owner') RETURNING id INTO i;
- INSERT INTO clinzo.organization(public_code,name,kind) VALUES('ORG-'||a,'Saved address fixture','ambulance_operator') RETURNING id INTO org;
- INSERT INTO clinzo.driver(identity_id,organization_id,public_code,full_name,license_number,license_expires_on,verification_status)
+ INSERT INTO brealth.identity(issuer,subject,display_name) VALUES('supabase',a::text,'Personal address owner') RETURNING id INTO i;
+ INSERT INTO brealth.organization(public_code,name,kind) VALUES('ORG-'||a,'Saved address fixture','ambulance_operator') RETURNING id INTO org;
+ INSERT INTO brealth.driver(identity_id,organization_id,public_code,full_name,license_number,license_expires_on,verification_status)
  VALUES(i,org,'DRV-'||a,'Personal address owner',a::text,'2030-01-01','verified') RETURNING id INTO d;
- INSERT INTO clinzo.identity(issuer,subject,display_name) VALUES('supabase',b::text,'Other address owner') RETURNING id INTO i;
- INSERT INTO clinzo.driver(identity_id,organization_id,public_code,full_name,license_number,license_expires_on,verification_status)
+ INSERT INTO brealth.identity(issuer,subject,display_name) VALUES('supabase',b::text,'Other address owner') RETURNING id INTO i;
+ INSERT INTO brealth.driver(identity_id,organization_id,public_code,full_name,license_number,license_expires_on,verification_status)
  VALUES(i,org,'DRV-'||b,'Other address owner',b::text,'2030-01-01','verified');
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',a::text,true);
@@ -37,8 +37,8 @@ BEGIN
  PERFORM public.delete_my_driver_location(other);
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(public.list_my_driver_locations()) l WHERE l->>'id'=location::text AND (l->>'selected')::boolean) THEN RAISE EXCEPTION 'Deleting selection lost fallback'; END IF;
  EXECUTE 'RESET ROLE';
- IF EXISTS(SELECT 1 FROM clinzo.driver_shift WHERE driver_id=d) OR EXISTS(SELECT 1 FROM clinzo.driver_location_latest WHERE driver_id=d) THEN RAISE EXCEPTION 'Saved addresses changed live dispatch state'; END IF;
- IF (SELECT home_address FROM clinzo.driver WHERE id=d) IS NOT NULL THEN RAISE EXCEPTION 'Saved addresses changed residential profile'; END IF;
+ IF EXISTS(SELECT 1 FROM brealth.driver_shift WHERE driver_id=d) OR EXISTS(SELECT 1 FROM brealth.driver_location_latest WHERE driver_id=d) THEN RAISE EXCEPTION 'Saved addresses changed live dispatch state'; END IF;
+ IF (SELECT home_address FROM brealth.driver WHERE id=d) IS NOT NULL THEN RAISE EXCEPTION 'Saved addresses changed residential profile'; END IF;
  IF has_function_privilege('anon','public.list_my_driver_locations()','EXECUTE') THEN RAISE EXCEPTION 'Anonymous location access'; END IF;
 END $$;
 ROLLBACK;

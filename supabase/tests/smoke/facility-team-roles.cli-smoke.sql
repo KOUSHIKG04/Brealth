@@ -32,25 +32,25 @@ BEGIN
   EXECUTE 'RESET ROLE';
   PERFORM set_config('request.jwt.claim.sub','',true);
   PERFORM set_config('request.jwt.claims','{}',true);
-  PERFORM clinzo.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
+  PERFORM brealth.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
 
   -- One organization with a hospital and a second branch; the doctor practises at both.
-  INSERT INTO clinzo.organization(public_code,name,kind) VALUES('ORG-'||gen_random_uuid(),'Audit Team Org','care_provider')
+  INSERT INTO brealth.organization(public_code,name,kind) VALUES('ORG-'||gen_random_uuid(),'Audit Team Org','care_provider')
     RETURNING id INTO org;
-  INSERT INTO clinzo.facility(organization_id,public_code,name,kind,address,location,timezone,verification_status)
+  INSERT INTO brealth.facility(organization_id,public_code,name,kind,address,location,timezone,verification_status)
     VALUES(org,'HSP-'||gen_random_uuid(),'Audit Team Hospital','hospital','3 Fixture Road, Bengaluru',
       extensions.ST_SetSRID(extensions.ST_MakePoint(77.5,12.9),4326)::extensions.geography,'UTC','verified')
     RETURNING id INTO hospital;
-  INSERT INTO clinzo.facility(organization_id,public_code,name,kind,address,location,timezone,verification_status)
+  INSERT INTO brealth.facility(organization_id,public_code,name,kind,address,location,timezone,verification_status)
     VALUES(org,'CLN-'||gen_random_uuid(),'Audit Team Branch','clinic','4 Fixture Road, Bengaluru',
       extensions.ST_SetSRID(extensions.ST_MakePoint(77.6,12.9),4326)::extensions.geography,'UTC','verified')
     RETURNING id INTO branch;
-  INSERT INTO clinzo.identity(issuer,subject,display_name) VALUES('supabase',owner_auth::text,'Audit Team Owner')
+  INSERT INTO brealth.identity(issuer,subject,display_name) VALUES('supabase',owner_auth::text,'Audit Team Owner')
     RETURNING id INTO owner_identity;
-  INSERT INTO clinzo.organization_member(identity_id,organization_id,role) VALUES(owner_identity,org,'owner')
+  INSERT INTO brealth.organization_member(identity_id,organization_id,role) VALUES(owner_identity,org,'owner')
     RETURNING id INTO owner_member;
-  INSERT INTO clinzo.doctor_facility(doctor_id,facility_id) VALUES(doctor_key,hospital) RETURNING id INTO practice;
-  INSERT INTO clinzo.doctor_facility(doctor_id,facility_id) VALUES(doctor_key,branch) RETURNING id INTO branch_practice;
+  INSERT INTO brealth.doctor_facility(doctor_id,facility_id) VALUES(doctor_key,hospital) RETURNING id INTO practice;
+  INSERT INTO brealth.doctor_facility(doctor_id,facility_id) VALUES(doctor_key,branch) RETURNING id INTO branch_practice;
 
   -- 1. Owner: roles, invitations and scope validation.
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -73,14 +73,14 @@ BEGIN
   IF raised IS DISTINCT FROM '22023' THEN RAISE EXCEPTION 'Owner role was invitable'; END IF;
   first_link:=public.create_member_invitation(hospital,'facility_admin','  '||upper(admin_email)||' ');
   invite_admin:=public.create_member_invitation(hospital,'facility_admin',admin_email);
-  IF (SELECT status FROM clinzo.member_invitation WHERE id=(first_link->>'id')::uuid)<>'revoked' THEN
+  IF (SELECT status FROM brealth.member_invitation WHERE id=(first_link->>'id')::uuid)<>'revoked' THEN
     RAISE EXCEPTION 'A new link did not replace the earlier one'; END IF;
-  IF EXISTS(SELECT 1 FROM clinzo.member_invitation WHERE id=(invite_admin->>'id')::uuid
-      AND (token_hash=invite_admin->>'token' OR token_hash<>clinzo.invitation_token_hash(invite_admin->>'token'))) THEN
+  IF EXISTS(SELECT 1 FROM brealth.member_invitation WHERE id=(invite_admin->>'id')::uuid
+      AND (token_hash=invite_admin->>'token' OR token_hash<>brealth.invitation_token_hash(invite_admin->>'token'))) THEN
     RAISE EXCEPTION 'Invitation token is not stored as a hash'; END IF;
   invite_recep:=public.create_member_invitation(hospital,'receptionist',recep_email,ARRAY[practice]);
   invite_org:=public.create_member_invitation(hospital,'organization_admin','org-'||owner_auth||'@fixture.invalid');
-  IF (SELECT facility_id FROM clinzo.member_invitation WHERE id=(invite_org->>'id')::uuid) IS NOT NULL THEN
+  IF (SELECT facility_id FROM brealth.member_invitation WHERE id=(invite_org->>'id')::uuid) IS NOT NULL THEN
     RAISE EXCEPTION 'Organization admin invitation should not be facility-bound'; END IF;
   PERFORM public.revoke_member_invitation((invite_org->>'id')::uuid);
   IF jsonb_array_length(public.list_facility_team(hospital)->'invitations')<>2 THEN
@@ -144,19 +144,19 @@ BEGIN
   IF raised IS DISTINCT FROM '42501' THEN RAISE EXCEPTION 'Receptionist reached another doctor''s payments'; END IF;
   EXECUTE 'RESET ROLE';
 
-  SELECT id INTO admin_identity FROM clinzo.identity WHERE issuer='supabase' AND subject=admin_auth::text;
-  SELECT id INTO recep_identity FROM clinzo.identity WHERE issuer='supabase' AND subject=recep_auth::text;
-  SELECT id INTO admin_member FROM clinzo.organization_member WHERE identity_id=admin_identity;
-  SELECT id INTO recep_member FROM clinzo.organization_member WHERE identity_id=recep_identity;
+  SELECT id INTO admin_identity FROM brealth.identity WHERE issuer='supabase' AND subject=admin_auth::text;
+  SELECT id INTO recep_identity FROM brealth.identity WHERE issuer='supabase' AND subject=recep_auth::text;
+  SELECT id INTO admin_member FROM brealth.organization_member WHERE identity_id=admin_identity;
+  SELECT id INTO recep_member FROM brealth.organization_member WHERE identity_id=recep_identity;
   IF admin_identity IS NULL OR recep_member IS NULL THEN RAISE EXCEPTION 'Accepted members are missing'; END IF;
   -- Receptionists collect payments for their doctors only and never edit schedules.
-  IF NOT clinzo.can_manage_practice(recep_identity,practice) OR clinzo.can_manage_practice(recep_identity,branch_practice)
-      OR clinzo.can_edit_practice_schedule(recep_identity,practice) THEN
+  IF NOT brealth.can_manage_practice(recep_identity,practice) OR brealth.can_manage_practice(recep_identity,branch_practice)
+      OR brealth.can_edit_practice_schedule(recep_identity,practice) THEN
     RAISE EXCEPTION 'Receptionist practice permissions are wrong'; END IF;
   -- Payout visibility stays with owners and administrators.
-  IF clinzo.can_manage_appointment_practice_money(recep_identity,practice) THEN
+  IF brealth.can_manage_appointment_practice_money(recep_identity,practice) THEN
     RAISE EXCEPTION 'Receptionist gained payout access'; END IF;
-  IF NOT clinzo.can_edit_practice_schedule(admin_identity,practice) THEN
+  IF NOT brealth.can_edit_practice_schedule(admin_identity,practice) THEN
     RAISE EXCEPTION 'Facility admin should manage the hospital schedule'; END IF;
 
   -- 5. Facility admin: member rules.
@@ -198,10 +198,10 @@ BEGIN
   IF raised IS DISTINCT FROM '22023' THEN RAISE EXCEPTION 'Switched to receptionist without doctors'; END IF;
   PERFORM public.update_facility_member(recep_member,'facility_admin',true);
   EXECUTE 'RESET ROLE';
-  IF (SELECT role FROM clinzo.organization_member WHERE id=recep_member)<>'facility_admin'
-      OR EXISTS(SELECT 1 FROM clinzo.member_doctor_scope WHERE member_id=recep_member AND active) THEN
+  IF (SELECT role FROM brealth.organization_member WHERE id=recep_member)<>'facility_admin'
+      OR EXISTS(SELECT 1 FROM brealth.member_doctor_scope WHERE member_id=recep_member AND active) THEN
     RAISE EXCEPTION 'Promotion did not clear receptionist scopes'; END IF;
-  IF (SELECT count(*) FROM clinzo.audit_log WHERE resource_type='organization_member'
+  IF (SELECT count(*) FROM brealth.audit_log WHERE resource_type='organization_member'
       AND action IN ('team.invited','team.joined','team.member_updated','team.invitation_revoked')
       AND actor_id IN (owner_identity,admin_identity,recep_identity))<8 THEN
     RAISE EXCEPTION 'Team audit entries are missing'; END IF;
@@ -214,8 +214,8 @@ BEGIN
     OR has_function_privilege('anon','public.accept_member_invitation(text)','EXECUTE')
     OR has_function_privilege('anon','public.list_my_facility_roles()','EXECUTE')
     OR NOT has_function_privilege('authenticated','public.update_facility_member(uuid,text,boolean,uuid[])','EXECUTE')
-    OR has_function_privilege('authenticated','clinzo.facility_rank(uuid,uuid)','EXECUTE')
-    OR has_table_privilege('authenticated','clinzo.member_invitation','SELECT') THEN
+    OR has_function_privilege('authenticated','brealth.facility_rank(uuid,uuid)','EXECUTE')
+    OR has_table_privilege('authenticated','brealth.member_invitation','SELECT') THEN
     RAISE EXCEPTION 'Team role grants are wrong'; END IF;
 END $$;
 

@@ -7,12 +7,12 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import { clinzo } from "./common";
+import { brealth } from "./common";
 import { identity } from "./identity";
 import { organization } from "./organizations";
 
 // Single-use operator invitation. Plaintext tokens are never stored.
-export const driverInvitation = clinzo
+export const driverInvitation = brealth
   .table(
     "driver_invitation",
     {
@@ -38,7 +38,7 @@ export const driverInvitation = clinzo
   )
   .enableRLS();
 
-export const driverInvitationAcceptance = clinzo
+export const driverInvitationAcceptance = brealth
   .table("driver_invitation_acceptance", {
     invitation_id: uuid("invitation_id")
       .primaryKey()

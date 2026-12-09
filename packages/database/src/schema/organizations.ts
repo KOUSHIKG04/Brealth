@@ -22,7 +22,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -31,7 +31,7 @@ import {
 import { doctorFacility } from "./directory";
 import { identity } from "./identity";
 
-export const organization = clinzo
+export const organization = brealth
   .table(
     "organization",
     {
@@ -67,7 +67,7 @@ export type Organization = typeof organization.$inferSelect;
 
 export type NewOrganization = typeof organization.$inferInsert;
 
-export const facility = clinzo
+export const facility = brealth
   .table(
     "facility",
     {
@@ -136,7 +136,7 @@ export type Facility = typeof facility.$inferSelect;
 
 export type NewFacility = typeof facility.$inferInsert;
 
-export const organizationMember = clinzo
+export const organizationMember = brealth
   .table(
     "organization_member",
     {
@@ -208,7 +208,7 @@ export type OrganizationMember = typeof organizationMember.$inferSelect;
 
 export type NewOrganizationMember = typeof organizationMember.$inferInsert;
 
-export const memberDoctorScope = clinzo
+export const memberDoctorScope = brealth
   .table(
     "member_doctor_scope",
     {

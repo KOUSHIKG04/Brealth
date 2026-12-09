@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -31,7 +31,7 @@ import { driver } from "./ambulance-workforce";
 import { patient } from "./identity";
 import { trip } from "./trips";
 
-export const patientAmbulancePin = clinzo
+export const patientAmbulancePin = brealth
   .table(
     "patient_ambulance_pin",
     {
@@ -81,7 +81,7 @@ export type PatientAmbulancePin = typeof patientAmbulancePin.$inferSelect;
 
 export type NewPatientAmbulancePin = typeof patientAmbulancePin.$inferInsert;
 
-export const pinAttempt = clinzo
+export const pinAttempt = brealth
   .table(
     "pin_attempt",
     {

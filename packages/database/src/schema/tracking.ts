@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -33,7 +33,7 @@ import { guestEmergencySession } from "./emergency";
 import { identity, patientContact } from "./identity";
 import { trip } from "./trips";
 
-export const driverLocationLatest = clinzo
+export const driverLocationLatest = brealth
   .table(
     "driver_location_latest",
     {
@@ -92,7 +92,7 @@ export type DriverLocationLatest = typeof driverLocationLatest.$inferSelect;
 
 export type NewDriverLocationLatest = typeof driverLocationLatest.$inferInsert;
 
-export const tripLocation = clinzo
+export const tripLocation = brealth
   .table(
     "trip_location",
     {
@@ -163,7 +163,7 @@ export type TripLocation = typeof tripLocation.$inferSelect;
 
 export type NewTripLocation = typeof tripLocation.$inferInsert;
 
-export const trackingShare = clinzo
+export const trackingShare = brealth
   .table(
     "tracking_share",
     {

@@ -138,7 +138,7 @@ export function useVerificationStatus() {
           "Company verification is not complete yet. Refresh your status."
         );
       showToast({
-        title: "Welcome to Clinzo!",
+        title: "Welcome to Brealth!",
         message: "Your profile is verified. Thank you for joining us.",
         type: "success",
       });
@@ -199,13 +199,13 @@ function verificationPresentation({
     return {
       status: "Status unavailable",
       Icon: blocked ? CircleAlert : Clock3,
-      summary: "Refresh to retrieve the latest decision from Clinzo.",
+      summary: "Refresh to retrieve the latest decision from Brealth.",
     };
   if (blocked)
     return {
       status: "Account suspended",
       Icon: CircleAlert,
-      summary: "Contact Clinzo support about your account.",
+      summary: "Contact Brealth support about your account.",
     };
   const Icon = rejected
     ? CircleAlert
@@ -236,6 +236,6 @@ function reviewSummary(
   if (verified)
     return "Your profile is verified. You’re ready to continue to your dashboard.";
   if (allApproved)
-    return "All required documents are approved. Final Clinzo company verification is still pending.";
-  return "Clinzo is reviewing your submitted documents. This page updates while it is open.";
+    return "All required documents are approved. Final Brealth company verification is still pending.";
+  return "Brealth is reviewing your submitted documents. This page updates while it is open.";
 }

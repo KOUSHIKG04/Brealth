@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "CLINZO Ambulance",
+    "name": "Brealth Ambulance",
     "slug": "driver-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#008877",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -22,7 +22,7 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "scheme": "clinzo-driver",
+    "scheme": "brealth-driver",
     "plugins": [
       "expo-router",
       "expo-notifications",
@@ -31,14 +31,14 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Clinzo Ambulance to select a profile photo."
+          "photosPermission": "Allow Brealth Ambulance to select a profile photo."
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Clinzo uses your location while you are available for ambulance requests.",
-          "locationAlwaysAndWhenInUsePermission": "Clinzo shares your location during an active ambulance shift so dispatch and patients can track the trip when the app is in the background.",
+          "locationWhenInUsePermission": "Brealth uses your location while you are available for ambulance requests.",
+          "locationAlwaysAndWhenInUsePermission": "Brealth shares your location during an active ambulance shift so dispatch and patients can track the trip when the app is in the background.",
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,
           "isAndroidForegroundServiceEnabled": true

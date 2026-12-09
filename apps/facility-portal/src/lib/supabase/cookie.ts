@@ -1,1 +1,1 @@
-export const facilityPortalAuthCookie = "clinzo-facility-portal-auth";
+export const facilityPortalAuthCookie = "brealth-facility-portal-auth";

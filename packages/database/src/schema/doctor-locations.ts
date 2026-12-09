@@ -9,11 +9,11 @@ import {
   uniqueIndex,
   check,
 } from "drizzle-orm/pg-core";
-import { clinzo } from "./common";
+import { brealth } from "./common";
 import { doctor } from "./directory";
 
 // Personal Home-header addresses; never a consultation/practice location.
-export const doctorSavedLocation = clinzo
+export const doctorSavedLocation = brealth
   .table(
     "doctor_saved_location",
     {

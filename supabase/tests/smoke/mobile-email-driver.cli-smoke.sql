@@ -5,7 +5,7 @@ DECLARE doctor_auth uuid := gen_random_uuid(); driver_auth uuid := gen_random_uu
   unconfirmed_auth uuid := gen_random_uuid(); suffix text := replace(gen_random_uuid()::text,'-','');
   doctor_profile jsonb; driver_profile jsonb; details jsonb; denied boolean;
 BEGIN
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=false WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=false WHERE singleton;
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at) VALUES
     (doctor_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','doctor-'||suffix||'@example.test',now()),
     (driver_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','driver-'||suffix||'@example.test',now()),
@@ -19,7 +19,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '42501' THEN denied:=true; END;
   IF NOT denied THEN RAISE EXCEPTION 'Doctor email account worked with dev switch off'; END IF;
   EXECUTE 'RESET ROLE';
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   doctor_profile:=public.complete_onboarding('doctor',jsonb_build_object('full_name','Fixture Doctor',

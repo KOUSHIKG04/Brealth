@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -30,7 +30,7 @@ import {
 import { ambulanceBooking } from "./ambulance-bookings";
 import { driver, driverShift, vehicle } from "./ambulance-workforce";
 
-export const dispatchRound = clinzo
+export const dispatchRound = brealth
   .table(
     "dispatch_round",
     {
@@ -86,7 +86,7 @@ export type DispatchRound = typeof dispatchRound.$inferSelect;
 
 export type NewDispatchRound = typeof dispatchRound.$inferInsert;
 
-export const dispatchOffer = clinzo
+export const dispatchOffer = brealth
   .table(
     "dispatch_offer",
     {
@@ -145,7 +145,7 @@ export type DispatchOffer = typeof dispatchOffer.$inferSelect;
 
 export type NewDispatchOffer = typeof dispatchOffer.$inferInsert;
 
-export const ambulanceAssignment = clinzo
+export const ambulanceAssignment = brealth
   .table(
     "ambulance_assignment",
     {

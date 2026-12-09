@@ -21,18 +21,18 @@ BEGIN
  practice_key:=(public.list_my_practices()->0->>'practice_id')::uuid;
  doctor_key:=(doctor_profile->'doctor'->>'id')::uuid;
  EXECUTE 'RESET ROLE';
- PERFORM clinzo.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
- UPDATE clinzo.doctor SET booking_timezone='UTC' WHERE id=doctor_key;
- UPDATE clinzo.facility SET verification_status='verified' WHERE id=(SELECT facility_id FROM clinzo.doctor_facility WHERE id=practice_key);
+ PERFORM brealth.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
+ UPDATE brealth.doctor SET booking_timezone='UTC' WHERE id=doctor_key;
+ UPDATE brealth.facility SET verification_status='verified' WHERE id=(SELECT facility_id FROM brealth.doctor_facility WHERE id=practice_key);
  EXECUTE 'SET LOCAL ROLE authenticated';
  session_key:=public.publish_clinic_session(practice_key,start_at,start_at+interval '1 hour',15,50000,'INR');
  EXECUTE 'RESET ROLE';
- INSERT INTO clinzo.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,clinic_app_daily_limit,clinic_walkin_daily_limit,max_self_reschedules)
+ INSERT INTO brealth.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,clinic_app_daily_limit,clinic_walkin_daily_limit,max_self_reschedules)
  VALUES(practice_key,ARRAY[1,2,3,4,5]::smallint[],'09:00','17:00',15,10,10,true,10,false,50000,10,0,1)
  ON CONFLICT(doctor_facility_id) DO UPDATE SET auto_accept=true,auto_accept_limit=10,walkin_daily_limit=10,clinic_app_daily_limit=10,clinic_walkin_daily_limit=0,max_self_reschedules=1;
- UPDATE clinzo.appointment_billing_config SET enabled=true,mode='test' WHERE singleton;
- SELECT ss.practice_service_id INTO service_key FROM clinzo.session_service ss WHERE ss.session_id=session_key;
- SELECT id INTO window_one FROM clinzo.appointment_window WHERE session_id=session_key ORDER BY starts_at LIMIT 1;
+ UPDATE brealth.appointment_billing_config SET enabled=true,mode='test' WHERE singleton;
+ SELECT ss.practice_service_id INTO service_key FROM brealth.session_service ss WHERE ss.session_id=session_key;
+ SELECT id INTO window_one FROM brealth.appointment_window WHERE session_id=session_key ORDER BY starts_at LIMIT 1;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',patient_auth::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',patient_auth,'role','authenticated')::text,true);
@@ -41,10 +41,10 @@ BEGIN
  prepared:=public.prepare_appointment_booking(patient_key,window_one,service_key,'Audit unpaid reservation',gen_random_uuid(),'online');
  original:=(prepared->>'appointment_id')::uuid;
  EXECUTE 'RESET ROLE';
- SELECT jsonb_build_object('status',a.status,'payment_pending',a.confirmation_payment_pending,'method',a.booking_payment_method,'expires_seconds',extract(epoch FROM a.request_expires_at-now())::integer,'has_charge',EXISTS(SELECT 1 FROM clinzo.appointment_charge c WHERE c.appointment_id=a.id)) INTO before_row FROM clinzo.appointment a WHERE a.id=original;
+ SELECT jsonb_build_object('status',a.status,'payment_pending',a.confirmation_payment_pending,'method',a.booking_payment_method,'expires_seconds',extract(epoch FROM a.request_expires_at-now())::integer,'has_charge',EXISTS(SELECT 1 FROM brealth.appointment_charge c WHERE c.appointment_id=a.id)) INTO before_row FROM brealth.appointment a WHERE a.id=original;
  IF before_row->>'payment_pending'<>'true' THEN RAISE EXCEPTION 'Fixture failed to create unpaid hold'; END IF;
- SELECT request_expires_at INTO original_deadline FROM clinzo.appointment WHERE id=original;
- SELECT row_version INTO actor_version FROM clinzo.appointment WHERE id=original;
+ SELECT request_expires_at INTO original_deadline FROM brealth.appointment WHERE id=original;
+ SELECT row_version INTO actor_version FROM brealth.appointment WHERE id=original;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',doctor_auth,'role','authenticated')::text,true);
@@ -57,8 +57,8 @@ BEGIN
  SELECT (x->>'window_id')::uuid INTO window_two FROM jsonb_array_elements(public.list_appointment_reschedule_options(original)) x WHERE (x->>'window_id')::uuid<>window_one ORDER BY x->>'starts_at' LIMIT 1;
  IF window_two IS NULL THEN RAISE EXCEPTION 'No fixture reschedule target'; END IF;
  EXECUTE 'RESET ROLE';
- SELECT request_expires_at INTO original_deadline FROM clinzo.appointment WHERE id=original;
- SELECT row_version INTO actor_version FROM clinzo.appointment WHERE id=original;
+ SELECT request_expires_at INTO original_deadline FROM brealth.appointment WHERE id=original;
+ SELECT row_version INTO actor_version FROM brealth.appointment WHERE id=original;
  EXECUTE 'SET LOCAL ROLE authenticated';
  BEGIN
   PERFORM public.reschedule_appointment(original,actor_version,window_two,'Audit move before payment',gen_random_uuid());
@@ -76,8 +76,8 @@ BEGIN
  END;
  EXECUTE 'RESET ROLE';
  IF NOT patient_denied OR NOT staff_denied OR NOT manager_denied THEN RAISE EXCEPTION 'Unpaid reservation boundary failed'; END IF;
- IF EXISTS(SELECT 1 FROM clinzo.appointment WHERE replaces_appointment_id=original)
-   OR NOT EXISTS(SELECT 1 FROM clinzo.appointment WHERE id=original AND confirmation_payment_pending AND status='pending' AND row_version=actor_version
+ IF EXISTS(SELECT 1 FROM brealth.appointment WHERE replaces_appointment_id=original)
+   OR NOT EXISTS(SELECT 1 FROM brealth.appointment WHERE id=original AND confirmation_payment_pending AND status='pending' AND row_version=actor_version
      AND request_expires_at=original_deadline) THEN
   RAISE EXCEPTION 'Denied move changed the original reservation';
  END IF;
@@ -88,7 +88,7 @@ BEGIN
  EXECUTE 'RESET ROLE';
  -- An ordinary approval-required request is still movable, including exact
  -- idempotent replay with the original (now stale) row version.
- UPDATE clinzo.doctor_schedule_preferences SET auto_accept=false,max_self_reschedules=3 WHERE doctor_facility_id=practice_key;
+ UPDATE brealth.doctor_schedule_preferences SET auto_accept=false,max_self_reschedules=3 WHERE doctor_facility_id=practice_key;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',patient_auth::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',patient_auth,'role','authenticated')::text,true);
@@ -98,14 +98,14 @@ BEGIN
    WHERE (x->>'window_id')::uuid<>window_one ORDER BY x->>'starts_at' LIMIT 1;
  IF window_two IS NULL THEN RAISE EXCEPTION 'No ordinary request target'; END IF;
  EXECUTE 'RESET ROLE';
- SELECT row_version INTO actor_version FROM clinzo.appointment WHERE id=ordinary AND NOT confirmation_payment_pending AND status='pending';
+ SELECT row_version INTO actor_version FROM brealth.appointment WHERE id=ordinary AND NOT confirmation_payment_pending AND status='pending';
  IF actor_version IS NULL THEN RAISE EXCEPTION 'Approval request fixture is not ordinary'; END IF;
  EXECUTE 'SET LOCAL ROLE authenticated';
  moved:=public.reschedule_appointment(ordinary,actor_version,window_two,'Audit ordinary request move',move_key);
  replay:=public.reschedule_appointment(ordinary,actor_version,window_two,'Audit ordinary request move',move_key);
  IF moved->>'kind'<>'rescheduled' OR replay IS DISTINCT FROM moved THEN RAISE EXCEPTION 'Ordinary request move/replay failed'; END IF;
  EXECUTE 'RESET ROLE';
- IF (SELECT count(*) FROM clinzo.appointment WHERE replaces_appointment_id=ordinary)<>1 THEN RAISE EXCEPTION 'Replay duplicated replacement'; END IF;
+ IF (SELECT count(*) FROM brealth.appointment WHERE replaces_appointment_id=ordinary)<>1 THEN RAISE EXCEPTION 'Replay duplicated replacement'; END IF;
  result:=jsonb_build_object('payment_hold_reschedule_ok',true,'patient_hold_move_denied',patient_denied,'staff_hold_move_denied',staff_denied,'ordinary_request_move_and_replay',true,'provider_calls',0);
  PERFORM set_config('audit.validation_result',result::text,true);
 END $probe$;

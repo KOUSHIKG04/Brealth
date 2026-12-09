@@ -34,7 +34,7 @@ export function loadMaps(apiKey: string): Promise<MapsNamespace> {
   mapsPromise = new Promise<MapsNamespace>((resolve, reject) => {
     const script = document.createElement("script");
     const fail = () => {
-      delete browser.__clinzoFacilityMapReady;
+      delete browser.__brealthFacilityMapReady;
       script.remove();
       mapsPromise = null;
       reject(
@@ -43,8 +43,8 @@ export function loadMaps(apiKey: string): Promise<MapsNamespace> {
         )
       );
     };
-    browser.__clinzoFacilityMapReady = () => {
-      delete browser.__clinzoFacilityMapReady;
+    browser.__brealthFacilityMapReady = () => {
+      delete browser.__brealthFacilityMapReady;
       const maps = browser.google?.maps;
       if (maps?.Map) resolve(maps);
       else fail();
@@ -54,7 +54,7 @@ export function loadMaps(apiKey: string): Promise<MapsNamespace> {
     const url = new URL("https://maps.googleapis.com/maps/api/js");
     url.searchParams.set("key", apiKey);
     url.searchParams.set("loading", "async");
-    url.searchParams.set("callback", "__clinzoFacilityMapReady");
+    url.searchParams.set("callback", "__brealthFacilityMapReady");
     script.src = url.toString();
     document.head.append(script);
   });

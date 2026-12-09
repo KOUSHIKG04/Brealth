@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -30,7 +30,7 @@ import {
 import { consultation } from "./clinical";
 import { identity, patient } from "./identity";
 
-export const prescription = clinzo
+export const prescription = brealth
   .table(
     "prescription",
     {
@@ -56,7 +56,7 @@ export type Prescription = typeof prescription.$inferSelect;
 
 export type NewPrescription = typeof prescription.$inferInsert;
 
-export const prescriptionRevision = clinzo
+export const prescriptionRevision = brealth
   .table(
     "prescription_revision",
     {
@@ -116,7 +116,7 @@ export type PrescriptionRevision = typeof prescriptionRevision.$inferSelect;
 
 export type NewPrescriptionRevision = typeof prescriptionRevision.$inferInsert;
 
-export const prescriptionItem = clinzo
+export const prescriptionItem = brealth
   .table(
     "prescription_item",
     {
@@ -157,7 +157,7 @@ export type PrescriptionItem = typeof prescriptionItem.$inferSelect;
 
 export type NewPrescriptionItem = typeof prescriptionItem.$inferInsert;
 
-export const medicationPhase = clinzo
+export const medicationPhase = brealth
   .table(
     "medication_phase",
     {
@@ -226,7 +226,7 @@ export type MedicationPhase = typeof medicationPhase.$inferSelect;
 
 export type NewMedicationPhase = typeof medicationPhase.$inferInsert;
 
-export const medicationTiming = clinzo
+export const medicationTiming = brealth
   .table(
     "medication_timing",
     {
@@ -277,7 +277,7 @@ export type MedicationTiming = typeof medicationTiming.$inferSelect;
 
 export type NewMedicationTiming = typeof medicationTiming.$inferInsert;
 
-export const patientRoutine = clinzo
+export const patientRoutine = brealth
   .table(
     "patient_routine",
     {
