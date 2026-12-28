@@ -8,6 +8,11 @@ import { Image, Pressable, StyleSheet, View } from "react-native";
 import { colors, fontFamilies } from "@startup/design-tokens";
 import { Clock3, Search } from "lucide-react-native";
 import { symptoms } from "../utils/findDoctorConstants";
+import {
+  careNoticeAllowsDoctors,
+  getSymptomCareNotice,
+} from "../utils/doctorSearch";
+import { SymptomCareNotice } from "./SymptomCareNotice";
 
 export function FindDoctorSearchList({
   filteredCategories,
@@ -21,6 +26,20 @@ export function FindDoctorSearchList({
   onSelectDoctor,
   onSearchAnyway,
 }: FindDoctorSearchListProps) {
+  const careNotice = getSymptomCareNotice(searchQuery);
+  if (careNotice)
+    return (
+      <SymptomCareNotice
+        key={careNotice}
+        kind={careNotice}
+        onShowDoctors={
+          careNoticeAllowsDoctors(careNotice)
+            ? () => onSearchAnyway(searchQuery.trim())
+            : undefined
+        }
+      />
+    );
+
   return (
     <View style={styles.searchActiveList}>
       {!searchQuery.trim() ? (

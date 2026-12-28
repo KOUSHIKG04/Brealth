@@ -7,18 +7,37 @@ import { AppText as Text } from "@startup/mobile-ui";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Search } from "lucide-react-native";
 import { colors, fontFamilies, surfaces } from "@startup/design-tokens";
+import {
+  careNoticeAllowsDoctors,
+  getSymptomCareNotice,
+} from "../../doctors/utils/doctorSearch";
+import { SymptomCareNotice } from "../../doctors/components/SymptomCareNotice";
 
 export function HomeSearchResults({
   liveResults,
   searchQuery,
   onSelectItem,
 }: HomeSearchResultsProps) {
+  const careNotice = getSymptomCareNotice(searchQuery);
+  if (careNotice)
+    return (
+      <SymptomCareNotice
+        key={careNotice}
+        kind={careNotice}
+        onShowDoctors={
+          careNoticeAllowsDoctors(careNotice)
+            ? () => onSelectItem(searchQuery.trim())
+            : undefined
+        }
+      />
+    );
+
   return (
     <View style={styles.liveResultsContainer}>
       {liveResults.length > 0 ? (
         liveResults.map((item) => (
           <Pressable
-            key={item.title}
+            key={item.id}
             accessibilityLabel={`${item.title}, ${item.type}`}
             accessibilityRole="button"
             onPress={() => onSelectItem(item.title)}
