@@ -51,8 +51,8 @@ BEGIN
   END IF;
   PERFORM public.update_my_doctor_profile('CLI Fixture Doctor','Fixture physician about text',ARRAY['en','kn']);
   EXECUTE 'RESET ROLE';
-  SELECT f.id INTO facility_id FROM clinzo.doctor_facility df
-    JOIN clinzo.facility f ON f.id=df.facility_id WHERE df.doctor_id=smoke.doctor_id;
+  SELECT f.id INTO facility_id FROM brealth.doctor_facility df
+    JOIN brealth.facility f ON f.id=df.facility_id WHERE df.doctor_id=smoke.doctor_id;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   PERFORM public.update_my_owned_clinic_location(facility_id,jsonb_build_object(
@@ -60,13 +60,13 @@ BEGIN
     'locality','Test Locality','city','Bengaluru','state','Karnataka','pincode','560001',
     'latitude',12.9,'longitude',77.5));
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.facility WHERE id=facility_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.facility WHERE id=facility_id
       AND locality='Test Locality' AND city='Bengaluru' AND state='Karnataka' AND pincode='560001') THEN
     RAISE EXCEPTION 'Solo clinic address parts were not persisted'; END IF;
 
-  PERFORM clinzo.record_manual_credential_review('doctor',doctor_id,
+  PERFORM brealth.record_manual_credential_review('doctor',doctor_id,
     'verified','cli-fixture-reviewer','cli-fixture-evidence');
-  UPDATE clinzo.doctor SET booking_timezone =
+  UPDATE brealth.doctor SET booking_timezone =
     CASE WHEN extract(hour FROM now() AT TIME ZONE 'UTC') >= 22
       THEN 'Pacific/Honolulu' ELSE 'UTC' END
     WHERE id=doctor_id;
@@ -78,7 +78,7 @@ BEGIN
   IF practice_id IS NULL THEN RAISE EXCEPTION 'Solo practice missing'; END IF;
   PERFORM public.publish_clinic_session(practice_id,start_at,start_at+interval '30 minutes',30,50000,'INR');
   EXECUTE 'RESET ROLE';
-  SELECT id INTO practice_service_id FROM clinzo.practice_service
+  SELECT id INTO practice_service_id FROM brealth.practice_service
     WHERE doctor_facility_id=practice_id LIMIT 1;
   IF public.get_public_practice_bio(practice_id,practice_service_id) IS DISTINCT FROM 'Fixture physician about text' THEN
     RAISE EXCEPTION 'Doctor About is not public for the verified practice'; END IF;
@@ -118,14 +118,14 @@ BEGIN
     RAISE EXCEPTION 'Booking or idempotent replay failed';
   END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.doctor d ON d.identity_id=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.doctor d ON d.identity_id=ni.recipient_id
     WHERE d.id=smoke.doctor_id AND e.aggregate_id=smoke.appointment_id
       AND e.event_type='appointment.requested') THEN
     RAISE EXCEPTION 'Doctor booking notification missing'; END IF;
 
-  UPDATE clinzo.patient SET gender_identity='Female',reported_age_years=29,
+  UPDATE brealth.patient SET gender_identity='Female',reported_age_years=29,
     reported_age_on=current_date,blood_group='A+' WHERE id=patient_id;
 
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -134,8 +134,8 @@ BEGIN
     INTO manager_profile;
   EXECUTE 'RESET ROLE';
   SELECT f.id,f.organization_id INTO facility_id,organization_id
-    FROM clinzo.doctor_facility p JOIN clinzo.facility f ON f.id=p.facility_id WHERE p.id=practice_id;
-  INSERT INTO clinzo.organization_member(identity_id,organization_id,facility_id,role)
+    FROM brealth.doctor_facility p JOIN brealth.facility f ON f.id=p.facility_id WHERE p.id=practice_id;
+  INSERT INTO brealth.organization_member(identity_id,organization_id,facility_id,role)
     VALUES((manager_profile->>'identity_id')::uuid,organization_id,facility_id,'facility_admin');
 
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -182,9 +182,9 @@ BEGIN
   IF public.redeem_clinic_checkin_token(checkin_token) IS DISTINCT FROM appointment_id THEN
     RAISE EXCEPTION 'Reception could not redeem patient QR'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.doctor d ON d.identity_id=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.doctor d ON d.identity_id=ni.recipient_id
     WHERE d.id=smoke.doctor_id AND e.aggregate_id=smoke.appointment_id
       AND e.event_type='appointment.check_in') THEN
     RAISE EXCEPTION 'Doctor arrival notification missing'; END IF;
@@ -229,9 +229,9 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   PERFORM public.transition_clinic_appointment(appointment_id,version,'complete','Signed fixture assessment');
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.patient_access pa ON pa.identity_id=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.patient_access pa ON pa.identity_id=ni.recipient_id
     WHERE pa.patient_id=smoke.patient_id AND e.aggregate_id=smoke.appointment_id
       AND e.event_type='appointment.complete') THEN
     RAISE EXCEPTION 'Patient completion notification missing'; END IF;
@@ -272,7 +272,7 @@ BEGIN
   EXCEPTION WHEN unique_violation THEN NULL;
   END;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS (SELECT 1 FROM clinzo.doctor_review r WHERE r.appointment_id=smoke.appointment_id
+  IF NOT EXISTS (SELECT 1 FROM brealth.doctor_review r WHERE r.appointment_id=smoke.appointment_id
       AND r.moderation_state='published' AND r.comment='Helpful consultation') THEN
     RAISE EXCEPTION 'Completed doctor rating was not published';
   END IF;
@@ -288,20 +288,20 @@ BEGIN
   END;
   EXECUTE 'RESET ROLE';
   IF has_function_privilege('authenticated',
-    'clinzo.record_manual_doctor_facility_association(uuid,uuid,text,text)','EXECUTE') THEN
+    'brealth.record_manual_doctor_facility_association(uuid,uuid,text,text)','EXECUTE') THEN
     RAISE EXCEPTION 'App role can associate itself with a facility'; END IF;
-  INSERT INTO clinzo.doctor_onboarding_claim(doctor_id,reported_age_years,reported_gender,
+  INSERT INTO brealth.doctor_onboarding_claim(doctor_id,reported_age_years,reported_gender,
     claimed_specialty,claimed_language,claimed_facility_name,contact_phone,license_storage_path)
     VALUES(doctor_id,42,'Female','General Physician','English','Reviewed Clinic',
       '+911234567890',doctor_auth::text||'/fixture.pdf');
-  INSERT INTO clinzo.facility(organization_id,public_code,name,kind,address,location)
+  INSERT INTO brealth.facility(organization_id,public_code,name,kind,address,location)
     VALUES(organization_id,'CLN-'||gen_random_uuid()::text,'Reviewed Clinic','clinic',
       'Reviewed Street, Bengaluru',
       extensions.ST_SetSRID(extensions.ST_MakePoint(77.6,13.0),4326)::extensions.geography)
     RETURNING id INTO reviewed_facility_id;
-  reviewed_link_id := clinzo.record_manual_doctor_facility_association(
+  reviewed_link_id := brealth.record_manual_doctor_facility_association(
     doctor_id,reviewed_facility_id,'fixture-reviewer','fixture-evidence');
-  IF reviewed_link_id IS NULL OR NOT EXISTS(SELECT 1 FROM clinzo.doctor_facility df
+  IF reviewed_link_id IS NULL OR NOT EXISTS(SELECT 1 FROM brealth.doctor_facility df
       WHERE df.id=reviewed_link_id AND df.doctor_id=smoke.doctor_id AND df.facility_id=reviewed_facility_id) THEN
     RAISE EXCEPTION 'Reviewed existing-facility association missing'; END IF;
 END $$;

@@ -9,15 +9,15 @@ DECLARE practice uuid; actor uuid; zone text; day date; settings jsonb; result j
   busy jsonb; plan jsonb; version_before bigint; raised text;
 BEGIN
   SELECT p.id,u.id,d.booking_timezone INTO practice,actor,zone
-    FROM clinzo.doctor_schedule_preferences prefs JOIN clinzo.doctor_facility p ON p.id=prefs.doctor_facility_id
-    JOIN clinzo.doctor d ON d.id=p.doctor_id JOIN clinzo.identity i ON i.disabled_at IS NULL
+    FROM brealth.doctor_schedule_preferences prefs JOIN brealth.doctor_facility p ON p.id=prefs.doctor_facility_id
+    JOIN brealth.doctor d ON d.id=p.doctor_id JOIN brealth.identity i ON i.disabled_at IS NULL
     JOIN auth.users u ON i.issuer='supabase' AND i.subject=u.id::text
-    WHERE clinzo.can_edit_practice_schedule(i.id,p.id) AND clinzo.can_manage_practice(i.id,p.id)
+    WHERE brealth.can_edit_practice_schedule(i.id,p.id) AND brealth.can_manage_practice(i.id,p.id)
       AND (u.email_confirmed_at IS NOT NULL OR u.phone_confirmed_at IS NOT NULL) AND (u.banned_until IS NULL OR u.banned_until<now())
-      AND NOT EXISTS(SELECT 1 FROM clinzo.appointment a JOIN clinzo.session s ON s.id=a.session_id
+      AND NOT EXISTS(SELECT 1 FROM brealth.appointment a JOIN brealth.session s ON s.id=a.session_id
         WHERE s.doctor_id=d.id AND s.ends_at>((now() AT TIME ZONE d.booking_timezone)::date+7)::timestamp AT TIME ZONE d.booking_timezone
           AND ((a.confirmed_at IS NOT NULL AND a.capacity_released_at IS NULL) OR (a.status='pending' AND a.request_expires_at>now())))
-      AND NOT EXISTS(SELECT 1 FROM clinzo.doctor_facility other_practice
+      AND NOT EXISTS(SELECT 1 FROM brealth.doctor_facility other_practice
         WHERE other_practice.doctor_id=d.id AND other_practice.id<>p.id AND other_practice.active)
     ORDER BY p.id LIMIT 1;
   IF practice IS NULL THEN RAISE EXCEPTION 'No empty managed single-practice schedule available for rollback verification'; END IF;

@@ -9,11 +9,11 @@ import {
   uniqueIndex,
   check,
 } from "drizzle-orm/pg-core";
-import { clinzo } from "./common";
+import { brealth } from "./common";
 import { driver } from "./ambulance-workforce";
 
 // Personal Home-header addresses; never dispatch or live-trip coordinates.
-export const driverSavedLocation = clinzo
+export const driverSavedLocation = brealth
   .table(
     "driver_saved_location",
     {

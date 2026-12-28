@@ -24,7 +24,7 @@ DECLARE
 BEGIN
   IF has_function_privilege('anon',
       'public.update_facility_bed_inventory(uuid,uuid,integer,integer,integer,bigint)','EXECUTE')
-    OR has_table_privilege('authenticated','clinzo.facility_bed_inventory','SELECT') THEN
+    OR has_table_privilege('authenticated','brealth.facility_bed_inventory','SELECT') THEN
     RAISE EXCEPTION 'Inventory API/table grant is too broad';
   END IF;
 
@@ -44,18 +44,18 @@ BEGIN
   owner_identity := (owner_profile->>'identity_id')::uuid;
   org_id := (owner_profile->'memberships'->0->>'organization_id')::uuid;
   EXECUTE 'RESET ROLE';
-  SELECT id INTO facility_id FROM clinzo.facility WHERE organization_id=org_id LIMIT 1;
-  SELECT id INTO bed_type_id FROM clinzo.bed_type WHERE code='general_ward';
-  SELECT id INTO portal_bed_type_id FROM clinzo.bed_type WHERE code='private_room';
+  SELECT id INTO facility_id FROM brealth.facility WHERE organization_id=org_id LIMIT 1;
+  SELECT id INTO bed_type_id FROM brealth.bed_type WHERE code='general_ward';
+  SELECT id INTO portal_bed_type_id FROM brealth.bed_type WHERE code='private_room';
   IF facility_id IS NULL OR bed_type_id IS NULL OR portal_bed_type_id IS NULL THEN
     RAISE EXCEPTION 'Inventory fixture setup failed';
   END IF;
   -- Inventory is available only after company approval. This fixture tests
   -- inventory behavior after that approval, without persisting the change.
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=facility_id;
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=facility_id;
 
 
-  PERFORM set_config('clinzo.live_change_keys','[]',true);
+  PERFORM set_config('brealth.live_change_keys','[]',true);
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',owner_auth::text,true);
   PERFORM public.update_facility_bed_inventory(facility_id,bed_type_id,10,2,0,0);

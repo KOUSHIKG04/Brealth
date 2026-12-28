@@ -293,7 +293,7 @@ Patient app are ready. An authorized operator can then enable Test Mode with
 reviewed SQL against the intended project:
 
 ```sql
-UPDATE clinzo.appointment_billing_config
+UPDATE brealth.appointment_billing_config
 SET enabled = true,
     mode = 'test',
     policy_version = 'consultation-zero-deduction-v1',
@@ -394,23 +394,23 @@ Architecture references: [Patient](apps/patient-mobile/ARCHITECTURE.md),
 Company Admin `/payments` owns finance setup and the paginated private ledger.
 `features/payments` keeps its forms, display constants, guarded server loader and
 Server Actions together. Access requires both the existing confirmed company
-reviewer identity and an active `clinzo.company_finance_member` row. The migration
+reviewer identity and an active `brealth.company_finance_member` row. The migration
 grants finance membership to nobody. After deployment, an authorized operator must
 confirm the intended Supabase Auth user maps to the correct enabled
-`clinzo.identity` and confirmed `clinzo.company_reviewer`, then explicitly insert
-that identity ID into `clinzo.company_finance_member`. Do not infer permission from
+`brealth.identity` and confirmed `brealth.company_reviewer`, then explicitly insert
+that identity ID into `brealth.company_finance_member`. Do not infer permission from
 an email address, reviewer page access or possession of an account.
 
 After verifying that mapping and authorizing this specific grant, use trusted SQL
-with the confirmed `clinzo.identity.id` (not the Auth user UUID):
+with the confirmed `brealth.identity.id` (not the Auth user UUID):
 
 ```sql
-INSERT INTO clinzo.company_finance_member (identity_id)
+INSERT INTO brealth.company_finance_member (identity_id)
 SELECT i.id
-FROM clinzo.identity i
-JOIN clinzo.company_reviewer r ON r.identity_id = i.id AND r.active
+FROM brealth.identity i
+JOIN brealth.company_reviewer r ON r.identity_id = i.id AND r.active
 JOIN auth.users u ON u.id::text = i.subject
-WHERE i.id = '<CONFIRMED_CLINZO_IDENTITY_UUID>'::uuid
+WHERE i.id = '<CONFIRMED_BREALTH_IDENTITY_UUID>'::uuid
   AND i.issuer = 'supabase'
   AND i.disabled_at IS NULL
   AND (u.banned_until IS NULL OR u.banned_until < now())
@@ -474,7 +474,7 @@ shared native checkout adapter. Driver's `trip-payment/[id]` shows billing and c
 confirm cash actually received. Payment does not block emergency care, dispatch or
 the trip itself. Existing appointment paid credit and rescheduling remain intact.
 
-Ambulance billing extends the existing `clinzo.payment` / `fare_quote` owners, with
+Ambulance billing extends the existing `brealth.payment` / `fare_quote` owners, with
 a private provider-attempt table. Shared contracts are in
 `packages/contracts/src/marketplace-payments.ts`; operations are in
 `packages/data-access/src/ambulance/payments.ts` and `clinic/payouts.ts`. Patient's

@@ -9,7 +9,7 @@ import {
 import { supabase } from "../../../services/supabase";
 
 export const DRIVER_BACKGROUND_LOCATION_TASK =
-  "clinzo-driver-background-location";
+  "brealth-driver-background-location";
 
 // Expo requires background tasks to be defined at module scope when the JS bundle loads.
 TaskManager.defineTask(
@@ -85,7 +85,7 @@ export async function startDriverBackgroundLocation() {
     showsBackgroundLocationIndicator: true,
     pausesUpdatesAutomatically: false,
     foregroundService: {
-      notificationTitle: "Clinzo ambulance shift active",
+      notificationTitle: "Brealth ambulance shift active",
       notificationBody:
         "Location sharing is active while you are available for requests.",
       killServiceOnDestroy: true,

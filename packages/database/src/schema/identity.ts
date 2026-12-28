@@ -21,14 +21,14 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
   type JsonValue,
 } from "./common";
 
-export const identity = clinzo
+export const identity = brealth
   .table(
     "identity",
     {
@@ -62,7 +62,7 @@ export type Identity = typeof identity.$inferSelect;
 
 export type NewIdentity = typeof identity.$inferInsert;
 
-export const patient = clinzo
+export const patient = brealth
   .table(
     "patient",
     {
@@ -99,7 +99,7 @@ export type Patient = typeof patient.$inferSelect;
 
 export type NewPatient = typeof patient.$inferInsert;
 
-export const patientAccess = clinzo
+export const patientAccess = brealth
   .table(
     "patient_access",
     {
@@ -151,7 +151,7 @@ export type PatientAccess = typeof patientAccess.$inferSelect;
 
 export type NewPatientAccess = typeof patientAccess.$inferInsert;
 
-export const patientContact = clinzo
+export const patientContact = brealth
   .table(
     "patient_contact",
     {

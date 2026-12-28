@@ -40,7 +40,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Hospital and Clinic Portal",
+  title: "Brealth Hospital and Clinic Portal",
   description:
     "Hospital administration, bed management, and appointment operations",
 };

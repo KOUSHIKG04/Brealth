@@ -11,7 +11,7 @@ export function createDatabase(url: string) {
     max: 5,
     connect_timeout: 5,
     idle_timeout: 20,
-    connection: { application_name: "clinzo-tooling", statement_timeout: 5000 },
+    connection: { application_name: "brealth-tooling", statement_timeout: 5000 },
   });
   return {
     db: drizzle(client, { schema }),

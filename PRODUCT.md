@@ -40,7 +40,7 @@ An all-in-one care network connecting patients, doctors, and emergency response 
 
 ## Brand Commitments
 
-- **Brand Name**: Pending decision (temporary working name in assets: Clinzo / Startup).
+- **Brand Name**: Brealth (chosen 9 December 2026; formerly the working name Clinzo).
 - **Color Palette**: Core medical teal palette with `#008877` (Primary), `#087F78` (Primary Dark), `#E6F7F6` / `#E6F5F4` (Surface & Soft Blur), and `#EF3B43` (Emergency SOS Red).
 - **Typography**: Clean, accessible sans-serif typography hierarchy with clear contrast ratios for medical readability.
 
@@ -49,7 +49,7 @@ An all-in-one care network connecting patients, doctors, and emergency response 
 - Core mobile design tokens and color scales in `packages/design-tokens/src/colors.ts`.
 - Reusable UI component library in `packages/mobile-ui/src/`.
 - Working mobile app flows in `apps/patient-mobile/`, `apps/doctor-mobile/`, and `apps/driver-mobile/`.
-- Medical symptom icon set in `apps/patient-mobile/assets/clinzo-symptom-icons/`.
+- Medical symptom icon set in `apps/patient-mobile/assets/brealth-symptom-icons/`.
 
 ## Product Principles
 

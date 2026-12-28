@@ -11,18 +11,18 @@ BEGIN
   SELECT s.doctor_facility_id,ss.practice_service_id,d.booking_timezone,
       array_agg(w.id ORDER BY w.starts_at,w.id)
     INTO practice,service,zone,windows
-  FROM clinzo.session s JOIN clinzo.doctor d ON d.id=s.doctor_id
-  JOIN clinzo.session_service ss ON ss.session_id=s.id
-  JOIN clinzo.appointment_window w ON w.session_id=s.id
-  WHERE clinzo.service_mode_for_session(s.id)='clinic' AND s.state IN ('published','open')
+  FROM brealth.session s JOIN brealth.doctor d ON d.id=s.doctor_id
+  JOIN brealth.session_service ss ON ss.session_id=s.id
+  JOIN brealth.appointment_window w ON w.session_id=s.id
+  WHERE brealth.service_mode_for_session(s.id)='clinic' AND s.state IN ('published','open')
     AND w.state='open' AND w.hard_capacity=1 AND w.starts_at>now()
     AND (w.starts_at AT TIME ZONE d.booking_timezone)::date=(now() AT TIME ZONE d.booking_timezone)::date
-    AND NOT EXISTS(SELECT 1 FROM clinzo.appointment a WHERE a.session_id=s.id)
+    AND NOT EXISTS(SELECT 1 FROM brealth.appointment a WHERE a.session_id=s.id)
   GROUP BY s.id,s.doctor_facility_id,ss.practice_service_id,d.booking_timezone
   HAVING count(*)>=3 ORDER BY min(w.starts_at) LIMIT 1;
   IF practice IS NULL THEN RAISE EXCEPTION 'Needs an empty clinic session today with three upcoming times'; END IF;
-  SELECT u.id,i.id INTO actor,identity_id FROM auth.users u JOIN clinzo.identity i ON i.issuer='supabase' AND i.subject=u.id::text
-    WHERE i.disabled_at IS NULL AND clinzo.can_manage_practice(i.id,practice) LIMIT 1;
+  SELECT u.id,i.id INTO actor,identity_id FROM auth.users u JOIN brealth.identity i ON i.issuer='supabase' AND i.subject=u.id::text
+    WHERE i.disabled_at IS NULL AND brealth.can_manage_practice(i.id,practice) LIMIT 1;
   IF actor IS NULL THEN RAISE EXCEPTION 'No authorized reception identity available'; END IF;
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
 
@@ -32,7 +32,7 @@ BEGIN
     'walkin_daily_limit',3,'clinic_app_daily_limit',0,'clinic_walkin_daily_limit',3),
     (settings->>'row_version')::bigint);
 
-  SELECT fee_minor INTO fee FROM clinzo.practice_service WHERE id=service;
+  SELECT fee_minor INTO fee FROM brealth.practice_service WHERE id=service;
   policy:=public.get_portal_walk_in_payment_policy(practice);
   IF fee>0 AND NOT (policy->>'can_collect')::boolean THEN
     RAISE EXCEPTION 'Fixture identity cannot collect the visit fee';
@@ -51,15 +51,15 @@ BEGIN
 
   booking:=public.prepare_portal_next_walk_in_booking(input||jsonb_build_object('idempotencyKey',gen_random_uuid()));
   first_booking:=(booking->>'appointment_id')::uuid;
-  IF (SELECT window_id FROM clinzo.appointment WHERE id=first_booking) IS DISTINCT FROM windows[1] THEN
+  IF (SELECT window_id FROM brealth.appointment WHERE id=first_booking) IS DISTINCT FROM windows[1] THEN
     RAISE EXCEPTION 'First walk-in did not get the first free time'; END IF;
 
   -- The first time is now booked, so the next walk-in moves to the second.
   booking:=public.prepare_portal_next_walk_in_booking(input||jsonb_build_object('idempotencyKey',gen_random_uuid()));
   second_booking:=(booking->>'appointment_id')::uuid;
-  IF (SELECT window_id FROM clinzo.appointment WHERE id=second_booking) IS DISTINCT FROM windows[2] THEN
+  IF (SELECT window_id FROM brealth.appointment WHERE id=second_booking) IS DISTINCT FROM windows[2] THEN
     RAISE EXCEPTION 'Next walk-in did not skip the booked time'; END IF;
-  IF (booking->>'starts_at')::timestamptz IS DISTINCT FROM (SELECT starts_at FROM clinzo.appointment_window WHERE id=windows[2]) THEN
+  IF (booking->>'starts_at')::timestamptz IS DISTINCT FROM (SELECT starts_at FROM brealth.appointment_window WHERE id=windows[2]) THEN
     RAISE EXCEPTION 'Assigned time was not reported'; END IF;
 END $$;
 SELECT true AS walk_in_next_free_time_smoke_passed;

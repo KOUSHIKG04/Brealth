@@ -6,13 +6,13 @@ BEGIN
  INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at) VALUES
  (a,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','personal-address-'||a||'@example.test',now()),
  (b,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','personal-address-'||b||'@example.test',now());
- INSERT INTO clinzo.identity(issuer,subject,display_name) VALUES('supabase',a::text,'Personal address owner') RETURNING id INTO i;
- INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,practice_started_on,credential_status)
+ INSERT INTO brealth.identity(issuer,subject,display_name) VALUES('supabase',a::text,'Personal address owner') RETURNING id INTO i;
+ INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,practice_started_on,credential_status)
  VALUES(i,'DOC-'||a,'Personal address owner','Fixture',a::text,'2020-01-01','verified') RETURNING id INTO d;
- INSERT INTO clinzo.identity(issuer,subject,display_name) VALUES('supabase',b::text,'Other address owner') RETURNING id INTO i;
- INSERT INTO clinzo.doctor(identity_id,public_code,full_name,registration_authority,registration_number,practice_started_on,credential_status)
+ INSERT INTO brealth.identity(issuer,subject,display_name) VALUES('supabase',b::text,'Other address owner') RETURNING id INTO i;
+ INSERT INTO brealth.doctor(identity_id,public_code,full_name,registration_authority,registration_number,practice_started_on,credential_status)
  VALUES(i,'DOC-'||b,'Other address owner','Fixture',b::text,'2020-01-01','verified');
- SELECT count(*) INTO before_count FROM clinzo.doctor_facility WHERE doctor_id=d;
+ SELECT count(*) INTO before_count FROM brealth.doctor_facility WHERE doctor_id=d;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',a::text,true);
  location:=public.save_my_doctor_location(jsonb_build_object('label','Home','kind','house','building','Test building','locality','Test Area','city','Bengaluru','state','Karnataka','pincode','560001','latitude',12.9,'longitude',77.5));
@@ -61,7 +61,7 @@ BEGIN
  PERFORM set_config('request.jwt.claim.sub',b::text,true);
  IF public.get_my_doctor_personal_address() IS NOT NULL THEN RAISE EXCEPTION 'Personal profile address exposed to other doctor'; END IF;
  EXECUTE 'RESET ROLE';
- IF (SELECT count(*) FROM clinzo.doctor_facility WHERE doctor_id=d)<>before_count THEN RAISE EXCEPTION 'Personal addresses changed clinic associations'; END IF;
+ IF (SELECT count(*) FROM brealth.doctor_facility WHERE doctor_id=d)<>before_count THEN RAISE EXCEPTION 'Personal addresses changed clinic associations'; END IF;
 END $$;
 ROLLBACK;
 SELECT true AS doctor_personal_locations_smoke_passed;

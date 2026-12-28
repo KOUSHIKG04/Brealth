@@ -23,7 +23,7 @@ export type MapsNamespace = {
 
 export type MapWindow = Window & {
   google?: { maps?: MapsNamespace };
-  __clinzoFacilityMapReady?: () => void;
+  __brealthFacilityMapReady?: () => void;
 };
 
 export type FacilityLocationMapProps = {

@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "patient-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "patient-mobile", "exec", "expo", "start", "--web", "--port", "8081"],
+      "port": 8081
+    },
+    {
+      "name": "doctor-web",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "doctor-mobile", "exec", "expo", "start", "--web", "--port", "8082"],
+      "port": 8082
+    },
+    {
+      "name": "company-admin",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "company-admin", "dev"],
+      "port": 3001
+    }
+  ]
+}

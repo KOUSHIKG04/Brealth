@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -30,7 +30,7 @@ import {
 import { guestEmergencySession } from "./emergency";
 import { identity } from "./identity";
 
-export const domainEvent = clinzo
+export const domainEvent = brealth
   .table(
     "domain_event",
     {
@@ -71,7 +71,7 @@ export type DomainEvent = typeof domainEvent.$inferSelect;
 
 export type NewDomainEvent = typeof domainEvent.$inferInsert;
 
-export const eventDelivery = clinzo
+export const eventDelivery = brealth
   .table(
     "event_delivery",
     {
@@ -124,7 +124,7 @@ export type EventDelivery = typeof eventDelivery.$inferSelect;
 
 export type NewEventDelivery = typeof eventDelivery.$inferInsert;
 
-export const idempotencyRecord = clinzo
+export const idempotencyRecord = brealth
   .table(
     "idempotency_record",
     {

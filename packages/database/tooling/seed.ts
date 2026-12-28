@@ -40,7 +40,7 @@ try {
       .insert(identity)
       .values({
         id: ids.identity,
-        issuer: "urn:clinzo:demo",
+        issuer: "urn:brealth:demo",
         subject: "demo-doctor",
         display_name: "Demo Doctor",
       })

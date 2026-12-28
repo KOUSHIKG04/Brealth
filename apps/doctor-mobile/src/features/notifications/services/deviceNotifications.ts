@@ -14,7 +14,7 @@ import {
 import { supabase } from "../../../services/supabase";
 import { appointmentDetailsRoute } from "../../appointments/utils/appointmentNavigation";
 
-const installationKey = "clinzo-doctor-push-installation";
+const installationKey = "brealth-doctor-push-installation";
 // Importing the module itself can activate its Android push listener in Expo Go.
 
 export const Notifications: typeof import("expo-notifications") | null =

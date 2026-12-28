@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -30,7 +30,7 @@ import {
 import { ambulanceBooking } from "./ambulance-bookings";
 import { ambulanceAssignment } from "./dispatch";
 
-export const trip = clinzo
+export const trip = brealth
   .table(
     "trip",
     {

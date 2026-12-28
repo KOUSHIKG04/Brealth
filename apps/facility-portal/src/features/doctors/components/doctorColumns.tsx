@@ -58,7 +58,7 @@ export const doctorColumns: ColumnDef<DoctorRecord>[] = [
   },
   {
     accessorKey: "clinzoId",
-    header: "Clinzo ID",
+    header: "Brealth ID",
     cell: ({ row }) => (
       <span className="bg-muted text-primary rounded px-2 py-0.5 font-mono text-xs font-semibold">
         {row.original.clinzoId.split("-").at(-1)}

@@ -13,7 +13,7 @@ BEGIN
     'clinic_name','Fixture Solo Clinic','address','Fixture Street Bengaluru','latitude',12.9,'longitude',77.5));
   did:=(profile->'doctor'->>'id')::uuid;
   EXECUTE 'RESET ROLE';
-  SELECT identity_id INTO actor FROM clinzo.doctor WHERE id=did;
+  SELECT identity_id INTO actor FROM brealth.doctor WHERE id=did;
   registration:=uid||'/registration.pdf'; degree:=uid||'/degree.pdf';
   clinic:=uid||'/clinic.pdf'; replacement:=uid||'/replacement.pdf';
   INSERT INTO storage.objects(bucket_id,name) VALUES('doctor-licenses',registration),('doctor-licenses',degree),

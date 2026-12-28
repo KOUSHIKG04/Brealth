@@ -13,7 +13,7 @@ export default defineConfig({
   migrations: {
     prefix: "supabase",
   },
-  schemaFilter: ["clinzo"],
+  schemaFilter: ["brealth"],
   ...(process.env.MIGRATION_DATABASE_URL
     ? { dbCredentials: { url: process.env.MIGRATION_DATABASE_URL } }
     : {}),

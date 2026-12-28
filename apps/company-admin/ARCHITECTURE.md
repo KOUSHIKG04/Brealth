@@ -62,7 +62,7 @@ feature review. Do not infer successful deployment from local source checks.
 retain `requireReviewer` and check `hasCompanyFinanceAccess`; backend RPCs also
 enforce financial authorization. The migration grants nobody finance membership.
 An operator must confirm the Auth user's enabled identity and confirmed company
-reviewer membership before explicitly granting `clinzo.company_finance_member`.
+reviewer membership before explicitly granting `brealth.company_finance_member`.
 Reviewer access alone is insufficient.
 
 `/payments` owns separate appointment/ambulance commission rates, matching gateway

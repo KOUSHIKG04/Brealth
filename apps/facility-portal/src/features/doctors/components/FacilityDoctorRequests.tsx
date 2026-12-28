@@ -24,7 +24,7 @@ export function FacilityDoctorRequests({
       </h2>
       <p className="mt-1 text-sm text-[#475569]">
         Accept a doctor for your hospital or clinic. They can practise here only
-        after Clinzo verifies their credentials.
+        after Brealth verifies their credentials.
       </p>
       {requests.isLoading && (
         <div
@@ -49,7 +49,7 @@ export function FacilityDoctorRequests({
               </span>
             </p>
             <p className="text-sm text-[#475569]">
-              {item.facility_name} · Clinzo credentials:{" "}
+              {item.facility_name} · Brealth credentials:{" "}
               {item.credential_status}
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-2">

@@ -22,7 +22,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -33,7 +33,7 @@ import { identity, patient } from "./identity";
 import { domainEvent } from "./infrastructure";
 import { medicationPhase, medicationTiming } from "./prescriptions";
 
-export const reminderSchedule = clinzo
+export const reminderSchedule = brealth
   .table(
     "reminder_schedule",
     {
@@ -108,7 +108,7 @@ export type ReminderSchedule = typeof reminderSchedule.$inferSelect;
 
 export type NewReminderSchedule = typeof reminderSchedule.$inferInsert;
 
-export const reminderOccurrence = clinzo
+export const reminderOccurrence = brealth
   .table(
     "reminder_occurrence",
     {
@@ -156,7 +156,7 @@ export type ReminderOccurrence = typeof reminderOccurrence.$inferSelect;
 
 export type NewReminderOccurrence = typeof reminderOccurrence.$inferInsert;
 
-export const notificationPreference = clinzo
+export const notificationPreference = brealth
   .table(
     "notification_preference",
     {
@@ -215,7 +215,7 @@ export type NotificationPreference = typeof notificationPreference.$inferSelect;
 export type NewNotificationPreference =
   typeof notificationPreference.$inferInsert;
 
-export const notificationEndpoint = clinzo
+export const notificationEndpoint = brealth
   .table(
     "notification_endpoint",
     {
@@ -263,7 +263,7 @@ export type NotificationEndpoint = typeof notificationEndpoint.$inferSelect;
 
 export type NewNotificationEndpoint = typeof notificationEndpoint.$inferInsert;
 
-export const notificationIntent = clinzo
+export const notificationIntent = brealth
   .table(
     "notification_intent",
     {
@@ -306,7 +306,7 @@ export type NotificationIntent = typeof notificationIntent.$inferSelect;
 
 export type NewNotificationIntent = typeof notificationIntent.$inferInsert;
 
-export const notificationRead = clinzo
+export const notificationRead = brealth
   .table(
     "notification_read",
     {
@@ -333,7 +333,7 @@ export const notificationRead = clinzo
   )
   .enableRLS();
 
-export const notificationDelivery = clinzo
+export const notificationDelivery = brealth
   .table(
     "notification_delivery",
     {

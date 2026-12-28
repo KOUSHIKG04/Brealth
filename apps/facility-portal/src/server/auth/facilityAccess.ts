@@ -52,7 +52,7 @@ export const getFacilityAccess = cache(async () => {
       listMyInventoryFacilities(client)
     );
   } catch (error) {
-    // A newly confirmed facility account has no Clinzo identity until it
+    // A newly confirmed facility account has no Brealth identity until it
     // registers its first facility. The registration RPC creates both.
     if (
       typeof error === "object" &&

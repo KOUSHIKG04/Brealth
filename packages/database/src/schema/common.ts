@@ -1,6 +1,6 @@
 import { customType, pgSchema } from "drizzle-orm/pg-core";
 
-export const clinzo = pgSchema("clinzo");
+export const brealth = pgSchema("brealth");
 
 export type JsonValue =
   null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };

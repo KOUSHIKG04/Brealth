@@ -117,7 +117,7 @@ export function FacilityVerificationForm({
           <h2 className="font-semibold">Register your hospital or clinic</h2>
           <p className="text-muted-foreground text-sm">
             Be at the facility to capture its location. Registration remains
-            pending until Clinzo approves its documents.
+            pending until Brealth approves its documents.
           </p>
           <div className="space-y-2">
             <Label htmlFor="facility-name">Facility name</Label>
@@ -262,7 +262,7 @@ export function FacilityVerificationForm({
           <h2 className="font-semibold">Awaiting company approval</h2>
           <p className="text-muted-foreground mt-2 text-sm">
             Your registration certificate and operating licence have been
-            submitted. The dashboard opens after Clinzo approves the facility.
+            submitted. The dashboard opens after Brealth approves the facility.
           </p>
           <Button className="mt-4" variant="outline" onClick={checkStatus}>
             Check status

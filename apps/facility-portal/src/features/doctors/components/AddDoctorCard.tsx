@@ -86,7 +86,7 @@ export function AddDoctorCard({
               Invitation sent to doctor
             </p>
             <p className="text-muted-foreground text-xs">
-              The doctor must accept. Clinzo must verify credentials before
+              The doctor must accept. Brealth must verify credentials before
               practice.
             </p>
           </div>
@@ -135,13 +135,13 @@ export function AddDoctorCard({
               />
             </div>
 
-            {/* Doctor ID (Clinzo) */}
+            {/* Doctor ID (Brealth) */}
             <div className="flex flex-col gap-1.5">
               <label
                 htmlFor="add-doctor-clinzo-id"
                 className="text-muted-foreground text-sm font-medium"
               >
-                Doctor ID (Clinzo) Optional
+                Doctor ID (Brealth) Optional
               </label>
               <input
                 id="add-doctor-clinzo-id"

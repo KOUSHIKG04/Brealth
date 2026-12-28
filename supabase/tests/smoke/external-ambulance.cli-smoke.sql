@@ -14,13 +14,13 @@ BEGIN
   INSERT INTO auth.users(id,instance_id,aud,role,phone,phone_confirmed_at)
     VALUES(patient_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','+91'||suffix,now()),
       (driver_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated','+91'||(suffix+1),now());
-  INSERT INTO clinzo.organization(public_code,name,kind)
+  INSERT INTO brealth.organization(public_code,name,kind)
     VALUES('ORG-'||gen_random_uuid()::text,'Fixture Hospital Operator','care_provider') RETURNING id INTO hospital_org;
-  INSERT INTO clinzo.facility(organization_id,public_code,name,kind,address,location)
+  INSERT INTO brealth.facility(organization_id,public_code,name,kind,address,location)
     VALUES(hospital_org,'HOS-'||gen_random_uuid()::text,'Fixture Hospital','hospital','Fixture Hospital Road',
       extensions.ST_SetSRID(extensions.ST_MakePoint(77.51,12.91),4326)::extensions.geography)
     RETURNING id INTO hospital_id;
-  UPDATE clinzo.facility SET verification_status='verified' WHERE id=hospital_id;
+  UPDATE brealth.facility SET verification_status='verified' WHERE id=hospital_id;
 
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',patient_auth::text,true);
@@ -46,10 +46,10 @@ BEGIN
   IF NOT denied THEN RAISE EXCEPTION 'Pending fleet could go Available'; END IF;
   EXECUTE 'RESET ROLE';
 
-  PERFORM clinzo.record_manual_credential_review('driver',fixture_driver_id,'verified','fixture-company','fixture-license');
-  SELECT r.id INTO review_id FROM clinzo.vehicle_review_request r
+  PERFORM brealth.record_manual_credential_review('driver',fixture_driver_id,'verified','fixture-company','fixture-license');
+  SELECT r.id INTO review_id FROM brealth.vehicle_review_request r
     WHERE r.driver_id=fixture_driver_id AND r.vehicle_id=fixture_vehicle_id;
-  PERFORM clinzo.record_manual_fleet_review(review_id,'approved',now()+interval '300 days',
+  PERFORM brealth.record_manual_fleet_review(review_id,'approved',now()+interval '300 days',
     'fixture-company','fixture-equipment-and-crew','Vehicle and required crew checked');
 
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -84,14 +84,14 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
   IF NOT denied THEN RAISE EXCEPTION 'External booking bypassed patient ownership'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.ambulance_booking WHERE id=fixture_booking_id AND destination_facility_id IS NULL
+  IF NOT EXISTS(SELECT 1 FROM brealth.ambulance_booking WHERE id=fixture_booking_id AND destination_facility_id IS NULL
     AND destination_google_place_id='FixturePlaceId' AND destination_address='External Fixture Hospital, External destination address') THEN
     RAISE EXCEPTION 'External destination not stored separately from facility'; END IF;
   IF fixture_booking_id IS NULL THEN RAISE EXCEPTION 'Ambulance booking failed'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.driver d ON d.identity_id=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.driver d ON d.identity_id=ni.recipient_id
     WHERE d.id=fixture_driver_id AND e.event_type='ambulance.dispatch_round_opened') THEN
     RAISE EXCEPTION 'Driver dispatch notification missing'; END IF;
 
@@ -108,9 +108,9 @@ BEGIN
   IF public.update_my_driver_location(fixture_shift_id,12.902,77.502,20,now(),gen_random_uuid(),1)
     IS DISTINCT FROM true THEN RAISE EXCEPTION 'Driver tracking update failed'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.ambulance_booking b ON b.requested_by=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.ambulance_booking b ON b.requested_by=ni.recipient_id
     WHERE b.id=fixture_booking_id AND e.aggregate_id=b.id AND e.event_type='ambulance.assigned') THEN
     RAISE EXCEPTION 'Patient assignment notification missing'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -119,8 +119,8 @@ BEGIN
   IF (tracking->>'latitude')::double precision IS DISTINCT FROM 12.902 THEN
     RAISE EXCEPTION 'Patient cannot read active driver location'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.ambulance_booking b JOIN clinzo.ambulance_assignment a ON a.booking_id=b.id
-    JOIN clinzo.trip t ON t.assignment_id=a.id WHERE b.id=fixture_booking_id AND b.status='assigned'
+  IF NOT EXISTS(SELECT 1 FROM brealth.ambulance_booking b JOIN brealth.ambulance_assignment a ON a.booking_id=b.id
+    JOIN brealth.trip t ON t.assignment_id=a.id WHERE b.id=fixture_booking_id AND b.status='assigned'
       AND t.status='heading_to_pickup') THEN RAISE EXCEPTION 'Assignment and trip not created'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',driver_auth::text,true);
@@ -151,14 +151,14 @@ BEGIN
   IF public.complete_my_driver_trip(fixture_trip_id,completion_pin) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Correct patient PIN did not complete trip'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.ambulance_booking b ON b.requested_by=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.ambulance_booking b ON b.requested_by=ni.recipient_id
     WHERE b.id=fixture_booking_id AND e.aggregate_id=fixture_trip_id
       AND e.event_type='ambulance.trip_completed') THEN
     RAISE EXCEPTION 'Patient trip-completion notification missing'; END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.trip t JOIN clinzo.ambulance_booking b ON b.id=t.booking_id
-    JOIN clinzo.ambulance_assignment a ON a.id=t.assignment_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.trip t JOIN brealth.ambulance_booking b ON b.id=t.booking_id
+    JOIN brealth.ambulance_assignment a ON a.id=t.assignment_id
     WHERE t.id=fixture_trip_id AND t.status='completed' AND t.pin_credential_version=1
       AND b.status='fulfilled' AND a.released_at IS NOT NULL) THEN
     RAISE EXCEPTION 'Trip completion state is inconsistent'; END IF;
@@ -175,7 +175,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',patient_auth::text,true);
   SELECT public.submit_my_ambulance_review(fixture_booking_id,5) INTO review_id;
   EXECUTE 'RESET ROLE';
-  IF review_id IS NULL OR NOT EXISTS(SELECT 1 FROM clinzo.ambulance_review
+  IF review_id IS NULL OR NOT EXISTS(SELECT 1 FROM brealth.ambulance_review
     WHERE id=review_id AND trip_id=fixture_trip_id AND service_rating=5
       AND moderation_state='pending') THEN RAISE EXCEPTION 'Patient rating was not saved'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -195,8 +195,8 @@ BEGIN
   SELECT public.request_my_sos(patient_id,12.901,77.501,'Fixture emergency pickup',
     'Emergency assistance required',gen_random_uuid()) INTO sos_booking_id;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.ambulance_booking b JOIN clinzo.emergency_case e ON e.booking_id=b.id
-    JOIN clinzo.booking_capability bc ON bc.booking_id=b.id JOIN clinzo.capability c ON c.id=bc.capability_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.ambulance_booking b JOIN brealth.emergency_case e ON e.booking_id=b.id
+    JOIN brealth.booking_capability bc ON bc.booking_id=b.id JOIN brealth.capability c ON c.id=bc.capability_id
     WHERE b.id=sos_booking_id AND b.booking_type='sos' AND b.priority=100 AND c.code='ALS'
       AND b.destination_position IS NULL) THEN RAISE EXCEPTION 'SOS did not reuse ALS dispatch infrastructure'; END IF;
 END $$;

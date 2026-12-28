@@ -13,7 +13,7 @@ BEGIN
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at)
     VALUES(email_auth,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',
       'onboarding-sos-'||email_auth||'@example.test',now());
-  UPDATE clinzo.mobile_email_dev_auth SET enabled = true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled = true WHERE singleton;
   details := jsonb_build_object('full_name','Emergency Fixture Patient','contact_phone','+91'||suffix,
     'pickup_latitude',12.97,'pickup_longitude',77.59,'pickup_address','Fixture emergency pickup',
     'summary','Emergency assistance required','idempotency_key',gen_random_uuid());
@@ -35,15 +35,15 @@ BEGIN
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Retry changed emergency details'; END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS (SELECT 1 FROM clinzo.ambulance_booking b JOIN clinzo.emergency_case e ON e.booking_id=b.id
+  IF NOT EXISTS (SELECT 1 FROM brealth.ambulance_booking b JOIN brealth.emergency_case e ON e.booking_id=b.id
     WHERE b.id=fixture_booking_id AND b.patient_id=pid AND b.booking_type='sos' AND b.priority=100
       AND b.contact_phone_snapshot='+91'||suffix) THEN
     RAISE EXCEPTION 'SOS was not created with its actual contact phone and emergency case';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM clinzo.domain_event e WHERE e.aggregate_id=fixture_booking_id AND e.event_type='sos.requested') THEN
+  IF NOT EXISTS (SELECT 1 FROM brealth.domain_event e WHERE e.aggregate_id=fixture_booking_id AND e.event_type='sos.requested') THEN
     RAISE EXCEPTION 'Existing SOS dispatch event was not emitted';
   END IF;
-  IF (SELECT count(*) FROM clinzo.ambulance_booking b WHERE b.patient_id=pid) <> 1 THEN
+  IF (SELECT count(*) FROM brealth.ambulance_booking b WHERE b.patient_id=pid) <> 1 THEN
     RAISE EXCEPTION 'SOS retry duplicated the booking';
   END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';

@@ -1,5 +1,22 @@
 # Shared Supabase backend
 
+## Schema renamed to brealth (applied to test, 9 December 2026)
+
+`20261209100000_rename_schema_to_brealth.sql` renames the application schema
+from `clinzo` to `brealth`, then rewrites every function body, function
+`search_path` and pg_cron command that named it. It also changes "Clinzo" to
+"Brealth" in error messages and the online room prefix to `brealth-online-`.
+Tables, policies, triggers, views, defaults, grants and realtime membership
+follow the rename automatically. The migration fails, and rolls back, if any
+function still names `clinzo`. Vault secret names (`clinzo_…`) and the
+`clinzo_id` result column are stored in data and stay unchanged.
+
+Migrations before this one still create objects in `clinzo`; a fresh database
+replays them and then renames. Write new migrations, seeds and smoke tests
+against `brealth`. After applying to test, the public doctor directory RPCs
+returned results through the renamed schema. Smoke tests were updated to
+`brealth` but not re-run.
+
 ## Facility teams and roles (local, not deployed)
 
 `20261114120000_facility_team_roles.sql` adds invitation links and team
@@ -14,7 +31,7 @@ which creates the identity when needed. RPCs: `list_my_facility_roles`,
 receptionists assigned to the doctor (cash, desk checkout, billing and
 transactions for those doctors); `guard_refund_decision_role` keeps refund
 approval, rejection and cash refunds with owners, administrators and the
-doctor. Requires `20261114095000` (`clinzo.current_identity`). Not applied.
+doctor. Requires `20261114095000` (`brealth.current_identity`). Not applied.
 
 ## Facility approval of doctor schedule changes (local, not deployed)
 
@@ -26,7 +43,7 @@ doctor does not run, the doctor's changes need the facility's approval.
 
 - triggers on `doctor_schedule_preferences`, `schedule_rule` and
   `schedule_exception` that reject such a doctor's direct changes (`PT403`)
-  from any RPC; previews mark themselves (`clinzo.schedule_preview`) and are allowed;
+  from any RPC; previews mark themselves (`brealth.schedule_preview`) and are allowed;
 - `schedule_change_request` (schedule per service, time off add/remove,
   recovery policy), with one pending schedule/policy request per service,
   newer submissions superseding older ones, and `stale` when the practice

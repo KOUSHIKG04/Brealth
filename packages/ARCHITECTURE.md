@@ -190,7 +190,7 @@ operational policy. Operations receive the app-configured client and use authent
 RPCs; hooks, query keys, retries and live-update lifecycle stay app-local. The private
 request table is exposed only through authorized projections/RPCs. Request changes
 update the appointment version and explicitly invoke the existing private
-`clinzo.emit_appointment_change` emitter. The incumbent row broadcaster ignores
+`brealth.emit_appointment_change` emitter. The incumbent row broadcaster ignores
 updates limited to `updated_at`/`row_version`, so a version touch alone is insufficient.
 Existing patient, doctor and facility topics carry kind-only cache invalidations;
 no public channel or extra app subscription is introduced.
@@ -249,7 +249,7 @@ no feature, backend client or provider SDK.
 Appointment-specific persistence is in
 `supabase/migrations/20261024061251_appointment_razorpay_billing.sql`: configuration,
 charge, attempts, refund requests/jobs and event deduplication. Existing ambulance
-`clinzo.payment`/`fare_quote` foreign keys are not reused. Private tables deny direct
+`brealth.payment`/`fare_quote` foreign keys are not reused. Private tables deny direct
 client access; financial management requires practice and schedule permissions.
 Provider HTTP work happens outside the booking transaction. Replacement moves carry
 the existing charge under the booking lock; refund reservations and unresolved
@@ -352,7 +352,7 @@ The new marketplace migration
 `20261024075732_marketplace_commissions_and_route.sql` owns private RLS-protected
 finance membership, configuration, recipients, provider attempts, payout entries,
 reversals and cash commission receipts. It extends canonical ambulance
-`clinzo.payment` / `fare_quote`, while appointment charges retain their separate
+`brealth.payment` / `fare_quote`, while appointment charges retain their separate
 owner. Ledger reads enforce finance, practice financial permission or the driver's
 own identity. Finance membership also requires the existing confirmed reviewer;
 nobody receives it automatically. Per-capture recipient/rate snapshots cannot be

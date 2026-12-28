@@ -4,7 +4,7 @@ DO $$
 DECLARE auth_id uuid := gen_random_uuid(); suffix text := replace(gen_random_uuid()::text,'-','');
   application jsonb; denied boolean := false; docs jsonb := '{}'::jsonb; kind text; path text;
 BEGIN
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at) VALUES
     (auth_id,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',
       'driver-application-'||suffix||'@example.test',now());
@@ -35,7 +35,7 @@ BEGIN
   IF application->>'status'<>'submitted' OR application->>'submitted_at' IS NULL THEN
     RAISE EXCEPTION 'Submitted application did not persist'; END IF;
   EXECUTE 'RESET ROLE';
-  IF EXISTS(SELECT 1 FROM clinzo.driver WHERE identity_id=(SELECT id FROM clinzo.identity WHERE subject=auth_id::text)) THEN
+  IF EXISTS(SELECT 1 FROM brealth.driver WHERE identity_id=(SELECT id FROM brealth.identity WHERE subject=auth_id::text)) THEN
     RAISE EXCEPTION 'An unreviewed application became a driver'; END IF;
 END $$;
 SELECT true AS driver_application_smoke_passed;

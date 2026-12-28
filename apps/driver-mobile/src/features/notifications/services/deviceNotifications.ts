@@ -13,7 +13,7 @@ import {
 } from "@startup/data-access";
 import { supabase } from "../../../services/supabase";
 
-const installationKey = "clinzo-driver-push-installation";
+const installationKey = "brealth-driver-push-installation";
 // Importing the module itself can activate its Android push listener in Expo Go.
 
 export const Notifications: typeof import("expo-notifications") | null =

@@ -1,24 +1,26 @@
 import { AppText as Text } from "@startup/mobile-ui";
 import { Button } from "@startup/mobile-ui";
-import { StyleSheet, View } from "react-native";
+import { Image, StyleSheet, View } from "react-native";
 import { router } from "expo-router";
 import { colors, fontFamilies } from "@startup/design-tokens";
 import {
   onboardingButtonStyles,
   OnboardingShell,
 } from "../components/OnboardingShell";
+import { brealthLockup } from "../utils/onboardingConstants";
 
 export default function WelcomeScreen() {
   return (
     <OnboardingShell>
       <View style={styles.body}>
         <View style={styles.brand}>
-          <Text variant="inherit" style={styles.name}>
-            Clinzo
-            <Text variant="inherit" style={styles.plus}>
-              +
-            </Text>
-          </Text>
+          <Image
+            source={brealthLockup}
+            style={styles.lockup}
+            resizeMode="contain"
+            accessibilityRole="image"
+            accessibilityLabel="Brealth"
+          />
           <Text variant="label" style={styles.tagline}>
             Right Care. Right Time.
           </Text>
@@ -48,18 +50,13 @@ export default function WelcomeScreen() {
 const styles = StyleSheet.create({
   body: { flex: 1, alignItems: "center", paddingTop: 195 },
   brand: { alignItems: "center" },
-  name: {
-    color: colors.patient.primaryDark,
-    fontFamily: fontFamilies.medium,
-    fontSize: 48,
-  },
-  plus: { fontSize: 30 },
+  lockup: { width: 236, height: 68 },
   tagline: {
     color: colors.black,
     fontFamily: fontFamilies.regular,
     fontStyle: "italic",
     fontSize: 16,
-    marginTop: 3,
+    marginTop: 10,
   },
   action: { width: "100%", maxWidth: 296, marginTop: 108 },
   trust: {

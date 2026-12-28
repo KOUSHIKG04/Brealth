@@ -21,7 +21,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
-  clinzo,
+  brealth,
   geographyPoint,
   geographyArea,
   bytea,
@@ -29,7 +29,7 @@ import {
 } from "./common";
 import { doctor, doctorFacility, practiceService } from "./directory";
 
-export const scheduleRule = clinzo
+export const scheduleRule = brealth
   .table(
     "schedule_rule",
     {
@@ -132,7 +132,7 @@ export type ScheduleRule = typeof scheduleRule.$inferSelect;
 
 export type NewScheduleRule = typeof scheduleRule.$inferInsert;
 
-export const scheduleBreak = clinzo
+export const scheduleBreak = brealth
   .table(
     "schedule_break",
     {
@@ -166,7 +166,7 @@ export type ScheduleBreak = typeof scheduleBreak.$inferSelect;
 
 export type NewScheduleBreak = typeof scheduleBreak.$inferInsert;
 
-export const scheduleException = clinzo
+export const scheduleException = brealth
   .table(
     "schedule_exception",
     {
@@ -226,7 +226,7 @@ export type ScheduleException = typeof scheduleException.$inferSelect;
 
 export type NewScheduleException = typeof scheduleException.$inferInsert;
 
-export const doctorBookingDay = clinzo
+export const doctorBookingDay = brealth
   .table(
     "doctor_booking_day",
     {
@@ -267,7 +267,7 @@ export type DoctorBookingDay = typeof doctorBookingDay.$inferSelect;
 
 export type NewDoctorBookingDay = typeof doctorBookingDay.$inferInsert;
 
-export const session = clinzo
+export const session = brealth
   .table(
     "session",
     {
@@ -353,7 +353,7 @@ export type Session = typeof session.$inferSelect;
 
 export type NewSession = typeof session.$inferInsert;
 
-export const sessionService = clinzo
+export const sessionService = brealth
   .table(
     "session_service",
     {
@@ -394,7 +394,7 @@ export type SessionService = typeof sessionService.$inferSelect;
 
 export type NewSessionService = typeof sessionService.$inferInsert;
 
-export const appointmentWindow = clinzo
+export const appointmentWindow = brealth
   .table(
     "appointment_window",
     {

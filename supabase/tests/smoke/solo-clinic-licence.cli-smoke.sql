@@ -13,7 +13,7 @@ BEGIN
     'clinic_name','Fixture Solo Clinic','address','Fixture Street Bengaluru','latitude',12.9,'longitude',77.5));
   did:=(profile->'doctor'->>'id')::uuid;
   EXECUTE 'RESET ROLE';
-  SELECT identity_id INTO actor FROM clinzo.doctor WHERE id=did;
+  SELECT identity_id INTO actor FROM brealth.doctor WHERE id=did;
   registration:=uid||'/registration.pdf'; degree:=uid||'/degree.pdf';
   clinic:=uid||'/clinic.pdf'; replacement:=uid||'/replacement.pdf';
   INSERT INTO storage.objects(bucket_id,name) VALUES('doctor-licenses',registration),('doctor-licenses',degree),
@@ -39,14 +39,14 @@ BEGIN
   IF (profile->>'requires_clinic_licence')::boolean IS DISTINCT FROM true
     OR jsonb_array_length(profile->'documents')<>3 THEN RAISE EXCEPTION 'Doctor status missing third document'; END IF;
   EXECUTE 'RESET ROLE';
-  SELECT id INTO cid FROM clinzo.verification_case WHERE doctor_id=did;
-  INSERT INTO clinzo.company_reviewer(identity_id) VALUES(actor);
+  SELECT id INTO cid FROM brealth.verification_case WHERE doctor_id=did;
+  INSERT INTO brealth.company_reviewer(identity_id) VALUES(actor);
   EXECUTE 'SET LOCAL ROLE authenticated';
   profile:=public.get_company_verification_case(cid);
   IF (profile->'doctor'->>'requires_clinic_licence')::boolean IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Reviewer missing clinic requirement'; END IF;
   EXECUTE 'RESET ROLE';
-  FOR doc IN SELECT id FROM clinzo.verification_document WHERE case_id=cid AND kind<>'clinic_operating_licence' LOOP
+  FOR doc IN SELECT id FROM brealth.verification_document WHERE case_id=cid AND kind<>'clinic_operating_licence' LOOP
     EXECUTE 'SET LOCAL ROLE authenticated';
     PERFORM public.review_company_verification_document(doc,'approved',NULL);
     EXECUTE 'RESET ROLE';
@@ -57,7 +57,7 @@ BEGIN
     RAISE EXCEPTION 'Doctor finalized with clinic licence still pending';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   EXECUTE 'RESET ROLE';
-  SELECT id INTO doc FROM clinzo.verification_document WHERE case_id=cid AND kind='clinic_operating_licence';
+  SELECT id INTO doc FROM brealth.verification_document WHERE case_id=cid AND kind='clinic_operating_licence';
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM public.review_company_verification_document(doc,'rejected','Upload a readable operating licence.');
   profile:=public.get_my_verification_case('doctor',did);
@@ -74,14 +74,14 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',uid::text,true);
   PERFORM public.submit_my_clinic_operating_licence(replacement);
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.verification_document WHERE id=doc AND status='superseded') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.verification_document WHERE id=doc AND status='superseded') THEN
     RAISE EXCEPTION 'Replacement did not supersede rejected licence'; END IF;
-  SELECT id INTO doc FROM clinzo.verification_document WHERE case_id=cid AND kind='clinic_operating_licence' AND version=2;
+  SELECT id INTO doc FROM brealth.verification_document WHERE case_id=cid AND kind='clinic_operating_licence' AND version=2;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM public.review_company_verification_document(doc,'approved',NULL);
   PERFORM public.finalize_company_verification(cid,NULL);
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor WHERE id=did AND credential_status='verified') THEN
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor WHERE id=did AND credential_status='verified') THEN
     RAISE EXCEPTION 'Doctor not verified after all three approvals'; END IF;
 END $$;
 ROLLBACK;

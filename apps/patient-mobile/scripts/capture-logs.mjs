@@ -38,7 +38,7 @@ function deviceCommand() {
   ];
   if (suffix === undefined)
     throw new Error(`Unsupported APP_VARIANT: ${variant}`);
-  let packageName = `com.clinzo.patient${suffix}`;
+  let packageName = `com.brealth.patient${suffix}`;
   let dump = false;
   for (let i = 0; i < args.length; i++) {
     const argument = args[i];
@@ -107,7 +107,7 @@ function deviceCommand() {
   const uid = app?.match(/\buid:(\d+)\b/)?.[1];
   if (!uid)
     throw new Error(
-      `${packageName} is not installed on this device. Use --package com.clinzo.patient.preview for a preview build, or --package host.exp.exponent for Expo Go.`
+      `${packageName} is not installed on this device. Use --package com.brealth.patient.preview for a preview build, or --package host.exp.exponent for Expo Go.`
     );
   console.log(
     `Capturing ${packageName} on ${serial}${dump ? " (saved device history)" : ""}.`

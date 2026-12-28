@@ -51,8 +51,8 @@ BEGIN
   END IF;
   PERFORM public.update_my_doctor_profile('CLI Fixture Doctor','Fixture physician about text',ARRAY['en','kn']);
   EXECUTE 'RESET ROLE';
-  SELECT f.id INTO facility_id FROM clinzo.doctor_facility df
-    JOIN clinzo.facility f ON f.id=df.facility_id WHERE df.doctor_id=smoke.doctor_id;
+  SELECT f.id INTO facility_id FROM brealth.doctor_facility df
+    JOIN brealth.facility f ON f.id=df.facility_id WHERE df.doctor_id=smoke.doctor_id;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',doctor_auth::text,true);
   PERFORM public.update_my_owned_clinic_location(facility_id,jsonb_build_object(
@@ -60,13 +60,13 @@ BEGIN
     'locality','Test Locality','city','Bengaluru','state','Karnataka','pincode','560001',
     'latitude',12.9,'longitude',77.5));
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.facility WHERE id=facility_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.facility WHERE id=facility_id
       AND locality='Test Locality' AND city='Bengaluru' AND state='Karnataka' AND pincode='560001') THEN
     RAISE EXCEPTION 'Solo clinic address parts were not persisted'; END IF;
 
-  PERFORM clinzo.record_manual_credential_review('doctor',doctor_id,
+  PERFORM brealth.record_manual_credential_review('doctor',doctor_id,
     'verified','cli-fixture-reviewer','cli-fixture-evidence');
-  UPDATE clinzo.doctor SET booking_timezone =
+  UPDATE brealth.doctor SET booking_timezone =
     CASE WHEN extract(hour FROM now() AT TIME ZONE 'UTC') >= 22
       THEN 'Pacific/Honolulu' ELSE 'UTC' END
     WHERE id=doctor_id;
@@ -78,7 +78,7 @@ BEGIN
   IF practice_id IS NULL THEN RAISE EXCEPTION 'Solo practice missing'; END IF;
   PERFORM public.publish_clinic_session(practice_id,start_at,start_at+interval '30 minutes',30,50000,'INR');
   EXECUTE 'RESET ROLE';
-  SELECT id INTO practice_service_id FROM clinzo.practice_service
+  SELECT id INTO practice_service_id FROM brealth.practice_service
     WHERE doctor_facility_id=practice_id LIMIT 1;
   IF public.get_public_practice_bio(practice_id,practice_service_id) IS DISTINCT FROM 'Fixture physician about text' THEN
     RAISE EXCEPTION 'Doctor About is not public for the verified practice'; END IF;
@@ -120,9 +120,9 @@ BEGIN
     RAISE EXCEPTION 'Booking or idempotent replay failed';
   END IF;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.notification_intent ni
-    JOIN clinzo.domain_event e ON e.id=ni.event_id
-    JOIN clinzo.doctor d ON d.identity_id=ni.recipient_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.notification_intent ni
+    JOIN brealth.domain_event e ON e.id=ni.event_id
+    JOIN brealth.doctor d ON d.identity_id=ni.recipient_id
     WHERE d.id=smoke.doctor_id AND e.aggregate_id=smoke.appointment_id
       AND e.event_type='appointment.requested') THEN
     RAISE EXCEPTION 'Doctor booking notification missing'; END IF;

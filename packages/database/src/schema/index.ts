@@ -1,4 +1,4 @@
-export { clinzo } from "./common";
+export { brealth } from "./common";
 
 export * from "./ambulance-bookings";
 

@@ -96,7 +96,7 @@ export default function VerificationStatusScreen() {
                           </Text>
                           <Text variant="bodySmall" style={styles.reasonText}>
                             {document.rejection_reason ||
-                              "No reason was provided. Contact Clinzo support for clarification."}
+                              "No reason was provided. Contact Brealth support for clarification."}
                           </Text>
                         </View>
                       ) : null}

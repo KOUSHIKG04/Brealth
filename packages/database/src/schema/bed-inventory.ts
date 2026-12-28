@@ -11,11 +11,11 @@ import {
   index,
   check,
 } from "drizzle-orm/pg-core";
-import { clinzo } from "./common";
+import { brealth } from "./common";
 import { facility } from "./organizations";
 import { identity } from "./identity";
 
-export const bedType = clinzo
+export const bedType = brealth
   .table(
     "bed_type",
     {
@@ -27,7 +27,7 @@ export const bedType = clinzo
   )
   .enableRLS();
 
-export const facilityBedOffering = clinzo
+export const facilityBedOffering = brealth
   .table(
     "facility_bed_offering",
     {
@@ -42,7 +42,7 @@ export const facilityBedOffering = clinzo
   )
   .enableRLS();
 
-export const facilityBedInventory = clinzo
+export const facilityBedInventory = brealth
   .table(
     "facility_bed_inventory",
     {

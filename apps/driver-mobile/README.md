@@ -1,4 +1,4 @@
-# CLINZO Driver
+# Brealth Driver
 
 Expo / React Native ambulance-partner app. Phone sign-in, onboarding/review gates, availability, offers and trip workflows use shared backend operations. See [ARCHITECTURE.md](ARCHITECTURE.md) for current ownership and integration boundaries, and [mobile setup](../../supabase/README.md#mobile-app-setup) for environment configuration. Preview data and source implementation do not establish hosted deployment or device verification.
 
@@ -84,7 +84,7 @@ All application records live in memory and reset when the app reloads. The docum
 
 ## Figma traceability and assets
 
-Source file: [CLINZO Figma design](https://www.figma.com/design/JPyiy9pnS8Ywy9SlSyGUqu). The 14 supplied nodes map to these implemented routes and states:
+Source file: [Driver app Figma design](https://www.figma.com/design/JPyiy9pnS8Ywy9SlSyGUqu). The 14 supplied nodes map to these implemented routes and states:
 
 | Supplied node | Screen/state            | Implementation                                           |
 | ------------- | ----------------------- | -------------------------------------------------------- |

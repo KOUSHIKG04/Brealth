@@ -37,7 +37,7 @@ module.exports = {
   },
   android: {
     ...expo.android,
-    package: `com.clinzo.doctor${suffix}`,
+    package: `com.brealth.doctor${suffix}`,
     ...(googleMapsApiKey
       ? {
           config: {
@@ -47,5 +47,5 @@ module.exports = {
         }
       : {}),
   },
-  ios: { ...expo.ios, bundleIdentifier: `com.clinzo.doctor${suffix}` },
+  ios: { ...expo.ios, bundleIdentifier: `com.brealth.doctor${suffix}` },
 };

@@ -18,7 +18,7 @@ describe("database model contract", () => {
     for (const table of tables) {
       const config = getTableConfig(table);
       expect(config.schema ?? "public").toBe(
-        config.name === "online_message" ? "public" : "clinzo"
+        config.name === "online_message" ? "public" : "brealth"
       );
       expect(config.enableRLS).toBe(true);
     }
@@ -65,11 +65,17 @@ describe("database model contract", () => {
       .sort()
       .map((name) => readFileSync(`${migrationFolder}/${name}`, "utf8"))
       .join("\n");
+    // Tables created before 20261209100000 use the old clinzo schema name;
+    // that migration renames the schema to brealth.
+    expect(text).toContain("ALTER SCHEMA clinzo RENAME TO brealth;");
     for (const table of tables) {
       const name = getTableConfig(table).name;
       expect(
-        text.includes(`CREATE TABLE "clinzo"."${name}"`) ||
-          text.includes(`CREATE TABLE clinzo.${name}`) ||
+        ["brealth", "clinzo"].some(
+          (schemaName) =>
+            text.includes(`CREATE TABLE "${schemaName}"."${name}"`) ||
+            text.includes(`CREATE TABLE ${schemaName}.${name}`)
+        ) ||
           (name === "online_message" &&
             text.includes("CREATE TABLE public.online_message"))
       ).toBe(true);

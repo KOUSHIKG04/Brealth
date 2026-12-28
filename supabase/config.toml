@@ -1,6 +1,6 @@
 # Optional LOCAL Supabase CLI configuration. Hosted setup is in README.md.
 # project_id is a local namespace, not your hosted project ref or credentials.
-project_id = "clinzo"
+project_id = "brealth"
 
 [api]
 enabled = true

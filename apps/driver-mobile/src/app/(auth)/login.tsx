@@ -23,7 +23,7 @@ export default function LoginRoute() {
   if (devPasswordLoginEnabled) {
     return (
       <DevPasswordForm
-        title="Clinzo for drivers"
+        title="Brealth for drivers"
         configurationError={supabase ? null : mobileSession.getSnapshot().error}
         onSignIn={async (email, password) => {
           await signInWithDevPassword(supabase!, email, password);
@@ -44,7 +44,7 @@ export default function LoginRoute() {
 
   return (
     <PhoneOtpForm
-      title="Clinzo for drivers"
+      title="Brealth for drivers"
       description="Sign in or register with a code sent to your phone. Trip access begins after credential review."
       configurationError={supabase ? null : mobileSession.getSnapshot().error}
       onSend={(phone) => sendPhoneOtp(supabase!, phone)}

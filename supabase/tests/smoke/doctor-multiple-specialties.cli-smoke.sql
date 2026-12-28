@@ -34,16 +34,16 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor_onboarding_claim c WHERE c.doctor_id = fixture_doctor_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor_onboarding_claim c WHERE c.doctor_id = fixture_doctor_id
     AND c.birth_date = date '1990-03-15'
     AND c.reported_age_years = extract(year FROM age(current_date,date '1990-03-15'))::integer) THEN
     RAISE EXCEPTION 'DOB was not persisted or caller age was trusted';
   END IF;
-  IF (SELECT claimed_specialties FROM clinzo.doctor_onboarding_claim WHERE doctor_id=fixture_doctor_id)
+  IF (SELECT claimed_specialties FROM brealth.doctor_onboarding_claim WHERE doctor_id=fixture_doctor_id)
     IS DISTINCT FROM ARRAY['General Physician','Cardiologist','Sports Medicine']::text[] THEN
     RAISE EXCEPTION 'Multiple specialties were not persisted';
   END IF;
-  IF EXISTS(SELECT 1 FROM clinzo.doctor_specialty WHERE doctor_id=fixture_doctor_id) THEN
+  IF EXISTS(SELECT 1 FROM brealth.doctor_specialty WHERE doctor_id=fixture_doctor_id) THEN
     RAISE EXCEPTION 'Pending claim became public';
   END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
@@ -70,11 +70,11 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   EXECUTE 'RESET ROLE';
-  UPDATE clinzo.doctor SET credential_status='verified' WHERE id=fixture_doctor_id;
-  IF (SELECT count(*) FROM clinzo.doctor_specialty WHERE doctor_id=fixture_doctor_id) <> 3 THEN
+  UPDATE brealth.doctor SET credential_status='verified' WHERE id=fixture_doctor_id;
+  IF (SELECT count(*) FROM brealth.doctor_specialty WHERE doctor_id=fixture_doctor_id) <> 3 THEN
     RAISE EXCEPTION 'Reviewed specialties were not published';
   END IF;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor_specialty ds JOIN clinzo.specialty s ON s.id=ds.specialty_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor_specialty ds JOIN brealth.specialty s ON s.id=ds.specialty_id
     WHERE ds.doctor_id=fixture_doctor_id AND s.name='Sports Medicine') THEN
     RAISE EXCEPTION 'Custom specialty label was not published';
   END IF;

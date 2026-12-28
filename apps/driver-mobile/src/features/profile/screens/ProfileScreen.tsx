@@ -161,7 +161,7 @@ export function ProfileScreen() {
           onPress={() => void signOutWithPushCleanup()}
         />
         <Copy variant="caption" style={[ui.caption, { textAlign: "center" }]}>
-          CLINZO Rescue · Ambulance Partner
+          Brealth Rescue · Ambulance Partner
         </Copy>
       </ScrollView>
     </View>

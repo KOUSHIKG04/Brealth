@@ -29,7 +29,7 @@ const inter = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Clinzo Company Admin",
+  title: "Brealth Company Admin",
   description: "Internal credential and document verification",
 };
 

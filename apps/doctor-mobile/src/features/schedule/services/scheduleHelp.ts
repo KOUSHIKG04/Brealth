@@ -2,7 +2,7 @@ import { Platform } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 // The schedule tip is shown until the doctor dismisses it once.
-const storageKey = "clinzo-doctor-schedule-help-dismissed";
+const storageKey = "brealth-doctor-schedule-help-dismissed";
 
 export async function isScheduleHelpDismissed(): Promise<boolean> {
   try {

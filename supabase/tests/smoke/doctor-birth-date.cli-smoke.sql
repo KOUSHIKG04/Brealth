@@ -34,7 +34,7 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   EXECUTE 'RESET ROLE';
-  IF NOT EXISTS(SELECT 1 FROM clinzo.doctor_onboarding_claim c WHERE c.doctor_id = fixture_doctor_id
+  IF NOT EXISTS(SELECT 1 FROM brealth.doctor_onboarding_claim c WHERE c.doctor_id = fixture_doctor_id
     AND c.birth_date = date '1990-03-15'
     AND c.reported_age_years = extract(year FROM age(current_date,date '1990-03-15'))::integer) THEN
     RAISE EXCEPTION 'DOB was not persisted or caller age was trusted';

@@ -1,6 +1,6 @@
 ---
-name: Clinzo Patient Profile
-description: Profile overview within the existing Clinzo mobile theme
+name: Brealth Patient Profile
+description: Profile overview within the existing Brealth mobile theme
 colors:
   primary-dark: "#087F78"
   surface: "#E6F5F4"

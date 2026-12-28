@@ -53,7 +53,7 @@ export function LogoutModal({ visible, onClose }: LogoutModalProps) {
           Log Out
         </Text>
         <Text variant="body" style={styles.logoutModalSub}>
-          Are you sure you want to log out of your Clinzo patient account?
+          Are you sure you want to log out of your Brealth patient account?
         </Text>
       </View>
 

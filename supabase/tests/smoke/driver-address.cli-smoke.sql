@@ -6,14 +6,14 @@ DECLARE applicant uuid:=gen_random_uuid(); reviewer uuid:=gen_random_uuid(); str
   address_value jsonb:='{"building":"42","line1":"Clinic Road","line2":"Near Park","city":"Bengaluru","state":"Karnataka","pincode":"560010","latitude":12.97,"longitude":77.59}';
   details jsonb; docs jsonb:='{}'; kind text; path text; doc_id uuid; denied boolean:=false;
 BEGIN
-  UPDATE clinzo.mobile_email_dev_auth SET enabled=true WHERE singleton;
+  UPDATE brealth.mobile_email_dev_auth SET enabled=true WHERE singleton;
   INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at)
     SELECT id,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',id||'@example.test',now()
     FROM unnest(ARRAY[applicant,reviewer,stranger]) id;
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',reviewer::text,'Address Test Reviewer') RETURNING id INTO reviewer_identity;
-  INSERT INTO clinzo.company_reviewer(identity_id) VALUES(reviewer_identity);
-  INSERT INTO clinzo.identity(issuer,subject,display_name)
+  INSERT INTO brealth.company_reviewer(identity_id) VALUES(reviewer_identity);
+  INSERT INTO brealth.identity(issuer,subject,display_name)
     VALUES('supabase',stranger::text,'Other Address Test User');
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',applicant::text,true);
@@ -34,7 +34,7 @@ BEGIN
   application:=public.save_my_driver_registration_details(details-'home_address');
   IF application->'home_address' IS DISTINCT FROM address_value THEN RAISE EXCEPTION 'Legacy save erased address'; END IF;
   EXECUTE 'RESET ROLE';
-  SELECT id INTO actor FROM clinzo.identity WHERE subject=applicant::text AND issuer='supabase';
+  SELECT id INTO actor FROM brealth.identity WHERE subject=applicant::text AND issuer='supabase';
   FOREACH kind IN ARRAY ARRAY['aadhaar','pan','driving_licence','vehicle_rc','insurance','fitness','ambulance_image','equipment_images'] LOOP
     path:=applicant||'/application/'||kind||'.pdf';
     INSERT INTO storage.objects(bucket_id,name) VALUES('driver-evidence',path);
@@ -45,9 +45,9 @@ BEGIN
   PERFORM public.submit_my_driver_registration_application(
     jsonb_build_object('capability_code','BLS','registration_number','TEST'||substr(applicant::text,1,8)),docs);
   EXECUTE 'RESET ROLE';
-  SELECT id INTO v_case_id FROM clinzo.verification_case WHERE driver_application_id=(application->>'id')::uuid;
+  SELECT id INTO v_case_id FROM brealth.verification_case WHERE driver_application_id=(application->>'id')::uuid;
   IF v_case_id IS NULL THEN RAISE EXCEPTION 'Driver review case missing'; END IF;
-  FOR doc_id IN SELECT id FROM clinzo.verification_document WHERE verification_document.case_id=v_case_id LOOP
+  FOR doc_id IN SELECT id FROM brealth.verification_document WHERE verification_document.case_id=v_case_id LOOP
     EXECUTE 'SET LOCAL ROLE authenticated';
     PERFORM set_config('request.jwt.claim.sub',reviewer::text,true);
     PERFORM public.review_company_verification_document(doc_id,'approved',NULL);
@@ -60,8 +60,8 @@ BEGIN
     'inspection_expires_on',(current_date+365)::text,'capability_approved_until',now()+interval '30 days',
     'equipment_notes','Reviewed test ambulance equipment','crew_notes','Reviewed trained test crew'));
   EXECUTE 'RESET ROLE';
-  SELECT id INTO driver_id FROM clinzo.driver WHERE identity_id=actor;
-  IF NOT EXISTS(SELECT 1 FROM clinzo.driver WHERE id=driver_id AND home_address=address_value AND verification_status='verified')
+  SELECT id INTO driver_id FROM brealth.driver WHERE identity_id=actor;
+  IF NOT EXISTS(SELECT 1 FROM brealth.driver WHERE id=driver_id AND home_address=address_value AND verification_status='verified')
     THEN RAISE EXCEPTION 'Approval lost driver address'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
   PERFORM set_config('request.jwt.claim.sub',applicant::text,true);

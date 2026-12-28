@@ -50,7 +50,7 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',facility_auth::text,true);
   PERFORM public.set_my_profile_photo('facility',facility_path,facility_id);
   EXECUTE 'RESET ROLE';
-  IF (SELECT logo_path FROM clinzo.facility WHERE id = facility_id) IS DISTINCT FROM facility_path THEN
+  IF (SELECT logo_path FROM brealth.facility WHERE id = facility_id) IS DISTINCT FROM facility_path THEN
     RAISE EXCEPTION 'Facility logo was not saved'; END IF;
   EXECUTE 'SET LOCAL ROLE authenticated';
 

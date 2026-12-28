@@ -52,8 +52,8 @@ function linking({
     "expo-linking": {},
     "./extractPathFromURL": {
       extractExpoPathFromURL: (_prefixes, url) =>
-        url.startsWith("clinzo://")
-          ? `/${url.slice("clinzo://".length)}`
+        url.startsWith("brealth://")
+          ? `/${url.slice("brealth://".length)}`
           : undefined,
     },
     "../react-navigation/native": {
@@ -85,7 +85,7 @@ function linking({
     },
     {
       enabled,
-      prefixes: ["clinzo://"],
+      prefixes: ["brealth://"],
       getInitialURL: () => {
         initialLookups += 1;
         return initialURL;
@@ -126,7 +126,7 @@ for (const app of ["patient-mobile", "doctor-mobile", "driver-mobile"]) {
     const url = deferred();
     const hook = linking({ app, initialURL: url.promise });
     const initialState = hook.getInitialState();
-    url.resolve("clinzo://appointments");
+    url.resolve("brealth://appointments");
     assert.equal((await initialState).routes[0].path, "/appointments");
     assert.deepEqual(hook.reports, []);
     hook.commit();
@@ -141,7 +141,7 @@ test("an initial URL resolved after commit retains its navigation state and trac
   const hook = linking({ initialURL: url.promise });
   const initialState = hook.getInitialState();
   hook.commit();
-  url.resolve("clinzo://appointment-details/123");
+  url.resolve("brealth://appointment-details/123");
   assert.equal((await initialState).routes[0].path, "/appointment-details/123");
   assert.deepEqual(hook.reports, ["/appointment-details/123"]);
   hook.cleanup();
@@ -153,13 +153,13 @@ test("a late initial URL cannot update tracking after cleanup", async () => {
   const initialState = hook.getInitialState();
   hook.commit();
   hook.cleanup();
-  url.resolve("clinzo://appointments");
+  url.resolve("brealth://appointments");
   await initialState;
   assert.deepEqual(hook.reports, []);
 });
 
 test("a synchronous initial URL keeps synchronous state resolution without a render-time update", () => {
-  const hook = linking({ initialURL: "clinzo://profile" });
+  const hook = linking({ initialURL: "brealth://profile" });
   let state;
   hook.getInitialState().then((value) => {
     state = value;
@@ -173,8 +173,8 @@ test("a synchronous initial URL keeps synchronous state resolution without a ren
 
 test("initial tracking does not restore a link already handled by the current route", async () => {
   for (const initialURL of [
-    "clinzo://profile",
-    Promise.resolve("clinzo://profile"),
+    "brealth://profile",
+    Promise.resolve("brealth://profile"),
   ]) {
     const hook = linking({ initialURL, currentPath: "/profile" });
     await hook.getInitialState();
@@ -192,7 +192,7 @@ test("Strict Mode effect replay cancels the old pending delivery", async () => {
   hook.commit();
   hook.cleanup();
   hook.commit();
-  url.resolve("clinzo://appointments");
+  url.resolve("brealth://appointments");
   await initialState;
   assert.deepEqual(hook.reports, ["/appointments"]);
   hook.cleanup();
@@ -202,18 +202,18 @@ test("live URL subscriptions still navigate and are removed on cleanup", async (
   const hook = linking({ initialURL: null });
   await hook.getInitialState();
   hook.commit();
-  hook.emit("clinzo://profile");
+  hook.emit("brealth://profile");
   assert.deepEqual(hook.reports, ["/profile"]);
   assert.equal(hook.dispatches[0].type, "NAVIGATE");
   assert.equal(hook.dispatches[0].payload.routes[0].path, "/profile");
   hook.cleanup();
-  hook.emit("clinzo://appointments");
+  hook.emit("brealth://appointments");
   assert.equal(hook.dispatches.length, 1);
   assert.equal(hook.removals, 1);
 });
 
 test("disabled linking never requests or reports an initial URL", async () => {
-  const hook = linking({ initialURL: "clinzo://profile", enabled: false });
+  const hook = linking({ initialURL: "brealth://profile", enabled: false });
   assert.equal(await hook.getInitialState(), undefined);
   hook.commit();
   assert.equal(hook.initialLookups, 0);

@@ -11,13 +11,13 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { clinzo } from "./common";
+import { brealth } from "./common";
 import { doctor } from "./directory";
 import { driverRegistrationApplication } from "./ambulance-workforce";
 import { identity } from "./identity";
 import { facility } from "./organizations";
 
-export const companyReviewer = clinzo
+export const companyReviewer = brealth
   .table("company_reviewer", {
     identity_id: uuid("identity_id")
       .primaryKey()
@@ -29,7 +29,7 @@ export const companyReviewer = clinzo
   })
   .enableRLS();
 
-export const verificationCase = clinzo
+export const verificationCase = brealth
   .table(
     "verification_case",
     {
@@ -85,7 +85,7 @@ export const verificationCase = clinzo
   )
   .enableRLS();
 
-export const verificationDocument = clinzo
+export const verificationDocument = brealth
   .table(
     "verification_document",
     {
@@ -138,7 +138,7 @@ export const verificationDocument = clinzo
   )
   .enableRLS();
 
-export const verificationEvent = clinzo
+export const verificationEvent = brealth
   .table(
     "verification_event",
     {

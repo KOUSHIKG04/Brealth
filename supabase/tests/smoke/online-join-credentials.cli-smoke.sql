@@ -21,19 +21,19 @@ BEGIN
  practice_key:=(public.list_my_practices()->0->>'practice_id')::uuid;
  doctor_key:=(doctor_profile->'doctor'->>'id')::uuid;
  EXECUTE 'RESET ROLE';
- SELECT identity_id INTO doctor_identity FROM clinzo.doctor WHERE id=doctor_key;
- PERFORM clinzo.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
- UPDATE clinzo.doctor SET booking_timezone=CASE WHEN extract(hour FROM start_at AT TIME ZONE 'UTC')>=23 THEN 'Asia/Kolkata' ELSE 'UTC' END WHERE id=doctor_key;
- UPDATE clinzo.facility SET verification_status='verified' WHERE id=(SELECT facility_id FROM clinzo.doctor_facility WHERE id=practice_key);
- SELECT f.organization_id INTO org_key FROM clinzo.facility f JOIN clinzo.doctor_facility df ON df.facility_id=f.id WHERE df.id=practice_key;
- INSERT INTO clinzo.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,online_fee_minor,clinic_app_daily_limit,clinic_walkin_daily_limit)
+ SELECT identity_id INTO doctor_identity FROM brealth.doctor WHERE id=doctor_key;
+ PERFORM brealth.record_manual_credential_review('doctor',doctor_key,'verified','audit-dummy-reviewer','audit-synthetic-evidence');
+ UPDATE brealth.doctor SET booking_timezone=CASE WHEN extract(hour FROM start_at AT TIME ZONE 'UTC')>=23 THEN 'Asia/Kolkata' ELSE 'UTC' END WHERE id=doctor_key;
+ UPDATE brealth.facility SET verification_status='verified' WHERE id=(SELECT facility_id FROM brealth.doctor_facility WHERE id=practice_key);
+ SELECT f.organization_id INTO org_key FROM brealth.facility f JOIN brealth.doctor_facility df ON df.facility_id=f.id WHERE df.id=practice_key;
+ INSERT INTO brealth.doctor_schedule_preferences(doctor_facility_id,working_days,clinic_start,clinic_end,slot_minutes,online_daily_limit,walkin_daily_limit,auto_accept,auto_accept_limit,home_visits,clinic_fee_minor,online_fee_minor,clinic_app_daily_limit,clinic_walkin_daily_limit)
  VALUES(practice_key,ARRAY[1,2,3,4,5]::smallint[],'09:00','17:00',15,10,10,true,10,false,0,0,10,0)
  ON CONFLICT(doctor_facility_id) DO UPDATE SET online_daily_limit=10,auto_accept=true,auto_accept_limit=10;
  EXECUTE 'SET LOCAL ROLE authenticated';
  session_key:=public.publish_online_session(practice_key,start_at,start_at+interval '30 minutes',15,0,'INR');
  EXECUTE 'RESET ROLE';
- SELECT ss.practice_service_id INTO service_key FROM clinzo.session_service ss WHERE ss.session_id=session_key;
- SELECT id INTO window_key FROM clinzo.appointment_window WHERE session_id=session_key ORDER BY starts_at LIMIT 1;
+ SELECT ss.practice_service_id INTO service_key FROM brealth.session_service ss WHERE ss.session_id=session_key;
+ SELECT id INTO window_key FROM brealth.appointment_window WHERE session_id=session_key ORDER BY starts_at LIMIT 1;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM set_config('request.jwt.claim.sub',patient_auth::text,true);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',patient_auth,'role','authenticated')::text,true);
@@ -46,11 +46,11 @@ BEGIN
  normal_context:=public.get_online_join_context(appointment_key);
  EXECUTE 'RESET ROLE';
  IF normal_context->>'role' IS DISTINCT FROM 'doctor' OR normal_context->>'room_name' IS NULL THEN RAISE EXCEPTION 'Verified doctor lost join access'; END IF;
- IF NOT EXISTS(SELECT 1 FROM clinzo.organization_member WHERE identity_id=doctor_identity AND organization_id=org_key AND active) THEN
+ IF NOT EXISTS(SELECT 1 FROM brealth.organization_member WHERE identity_id=doctor_identity AND organization_id=org_key AND active) THEN
   RAISE EXCEPTION 'Fixture lacks surviving facility membership';
  END IF;
  FOREACH candidate_status IN ARRAY ARRAY['pending','suspended'] LOOP
-  UPDATE clinzo.doctor SET credential_status=candidate_status WHERE id=doctor_key;
+  UPDATE brealth.doctor SET credential_status=candidate_status WHERE id=doctor_key;
   EXECUTE 'SET LOCAL ROLE authenticated';
   denied:=false;
   BEGIN
@@ -67,7 +67,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',doctor_auth,'role','authenticated')::text,true);
   EXECUTE 'RESET ROLE';
  END LOOP;
- UPDATE clinzo.doctor SET credential_status='verified',active=false WHERE id=doctor_key;
+ UPDATE brealth.doctor SET credential_status='verified',active=false WHERE id=doctor_key;
  EXECUTE 'SET LOCAL ROLE authenticated';
  denied:=false;
  BEGIN
@@ -76,7 +76,7 @@ BEGIN
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Inactive clinician received doctor context'; END IF;
  EXECUTE 'RESET ROLE';
- UPDATE clinzo.doctor SET active=true WHERE id=doctor_key;
+ UPDATE brealth.doctor SET active=true WHERE id=doctor_key;
  EXECUTE 'SET LOCAL ROLE authenticated';
  normal_context:=public.get_online_join_context(appointment_key);
  IF normal_context->>'role' IS DISTINCT FROM 'doctor' THEN RAISE EXCEPTION 'Restored verified doctor lost join access'; END IF;
