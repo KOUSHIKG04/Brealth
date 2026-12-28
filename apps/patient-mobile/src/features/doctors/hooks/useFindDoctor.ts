@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as SecureStore from "expo-secure-store";
-import { useQuery } from "@tanstack/react-query";
-import type { PublicPractice } from "@startup/contracts";
-import { searchPublicPractices } from "@startup/data-access";
-import { supabase, useMobileSession } from "../../../services/supabase";
+import { useMobileSession } from "../../../services/supabase";
 import {
   Animated,
   BackHandler,
@@ -24,6 +21,8 @@ import {
   SEARCH_OVERLAP,
   categories,
 } from "../utils/findDoctorConstants";
+import { useDoctorSearchSuggestions } from "./useDoctorSearchSuggestions";
+import { getSymptomCareNotice } from "../utils/doctorSearch";
 import type { FindDoctorScreenProps } from "../types/find-doctor";
 
 export function useFindDoctor({
@@ -36,7 +35,6 @@ export function useFindDoctor({
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const recentSearchesRef = useRef<string[]>([]);
   const recentSearchVersion = useRef(0);
-  const [debouncedQuery, setDebouncedQuery] = useState("");
   const searchInputRef = useRef<TextInput>(null);
   const { session } = useMobileSession();
   const storageKey = session?.user.id
@@ -78,7 +76,8 @@ export function useFindDoctor({
 
   const rememberSearch = (term: string) => {
     const value = term.trim();
-    if (!value) return;
+    // Keep crisis searches out of the visible history on a shared phone.
+    if (!value || getSymptomCareNotice(value) === "crisis") return;
     recentSearchVersion.current += 1;
     const next = [
       value,
@@ -165,26 +164,17 @@ export function useFindDoctor({
   }, [isSearchActive, handleCloseSearch]);
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-  const doctorQuery = useQuery({
-    queryKey: ["find-doctor-suggestions", debouncedQuery],
-    queryFn: () =>
-      searchPublicPractices(supabase!, { query: debouncedQuery, limit: 20 }),
-    enabled: isSearchActive && Boolean(supabase) && debouncedQuery.length >= 2,
-  });
-  const doctorMatches = [
-    ...new Map<string, { id: string; name: string }>(
-      ((doctorQuery.data ?? []) as PublicPractice[])
-        .filter((item) => item.doctor_name.toLowerCase().includes(trimmedQuery))
-        .map((item): [string, { id: string; name: string }] => [
-          item.doctor_id,
-          { id: item.doctor_id, name: item.doctor_name },
-        ])
-    ).values(),
-  ];
+  const serviceMode =
+    consultationType === "Online"
+      ? "online"
+      : consultationType === "Home Visit"
+        ? "home"
+        : "clinic";
+  const { doctorMatches, refresh } = useDoctorSearchSuggestions(
+    searchQuery,
+    isSearchActive,
+    serviceMode
+  );
   const filteredCategories = trimmedQuery
     ? categories.filter(
         (c) =>
@@ -196,10 +186,7 @@ export function useFindDoctor({
   const searchActivePaddingTop = collapsedHeight + 8;
 
   return {
-    refresh:
-      isSearchActive && debouncedQuery.length >= 2 && supabase
-        ? () => doctorQuery.refetch({ throwOnError: true })
-        : undefined,
+    refresh,
     isSearchActive,
     searchQuery,
     setSearchQuery,
