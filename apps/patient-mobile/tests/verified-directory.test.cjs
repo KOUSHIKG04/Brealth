@@ -193,6 +193,202 @@ test("missing fee is not displayed as free", () => {
   assert.equal(formatConsultationFee("25000", "INR"), "₹250");
 });
 
+test("symptom aliases target the directory while unrecognized input stays literal", () => {
+  const { resolveDoctorSearch } = load(
+    "../src/features/doctors/utils/doctorSearch.ts"
+  );
+  for (const term of [
+    "Cold &\nCough",
+    " cold  and cough ",
+    "Cough & Cold",
+    "Fever",
+  ]) {
+    assert.equal(resolveDoctorSearch(term).specialtyCode, "general_physician");
+  }
+  for (const term of [
+    "Dizziness",
+    "dusiness",
+    "feeling dizzy",
+    "light-headed",
+    "head pain",
+    "hearing loss",
+    "heart racing",
+  ]) {
+    assert.equal(resolveDoctorSearch(term).specialtyCode, "general_physician");
+  }
+  assert.equal(resolveDoctorSearch("Vertigo & Balance").query, "Vertigo");
+  assert.equal(resolveDoctorSearch("room spinning").query, "Vertigo");
+  assert.equal(resolveDoctorSearch("tooth pain").specialtyCode, "dentist");
+  assert.equal(
+    resolveDoctorSearch("irregular periods").specialtyCode,
+    "gynecologist"
+  );
+  assert.equal(resolveDoctorSearch("Dr. Patel").query, "Dr. Patel");
+  assert.equal(resolveDoctorSearch("constructor").query, "constructor");
+  assert.deepEqual(Object.keys(resolveDoctorSearch("your symptoms")), []);
+});
+
+test("live search resolves symptom aliases in the selected mode and hides stale doctors", async () => {
+  const doctor = { doctor_id: "one", doctor_name: "Dr. Patel" };
+  let debouncedTerm = "dusiness";
+  let search;
+  const { useDoctorSearchSuggestions } = load(
+    "../src/features/doctors/hooks/useDoctorSearchSuggestions.ts",
+    {
+      react: { useEffect() {}, useState: () => [debouncedTerm] },
+      "@tanstack/react-query": {
+        useQuery(options) {
+          search = options;
+          return { data: [doctor, doctor] };
+        },
+      },
+      "@startup/data-access": { searchPublicPractices: (_, input) => input },
+      "../../../services/supabase": { supabase: {} },
+    }
+  );
+  for (const mode of ["clinic", "online", "home"]) {
+    const { doctorMatches } = useDoctorSearchSuggestions(
+      "dusiness",
+      true,
+      mode
+    );
+    assert.equal(doctorMatches.length, 1);
+    assert.equal(doctorMatches[0].name, "Dr. Patel");
+    assert.equal(search.enabled, true);
+    const input = await search.queryFn();
+    assert.equal(input.specialtyCode, "general_physician");
+    assert.equal(input.serviceMode, mode);
+  }
+  assert.equal(
+    useDoctorSearchSuggestions("Cough", true, "clinic").doctorMatches.length,
+    0
+  );
+  assert.equal(search.enabled, false);
+  debouncedTerm = "Cough";
+  assert.equal(
+    useDoctorSearchSuggestions("Cough", true, "clinic").doctorMatches.length,
+    1
+  );
+  assert.equal((await search.queryFn()).specialtyCode, "general_physician");
+  debouncedTerm = "Unknown";
+  assert.equal(
+    useDoctorSearchSuggestions("Unknown", true, "clinic").doctorMatches.length,
+    0
+  );
+  debouncedTerm = "Patel";
+  assert.equal(
+    useDoctorSearchSuggestions("Patel", true, "clinic").doctorMatches.length,
+    1
+  );
+  for (const term of ["I can’t breathe", "chest pain", "sudden hearing loss"]) {
+    debouncedTerm = term;
+    const result = useDoctorSearchSuggestions(term, true, "clinic");
+    assert.equal(result.doctorMatches.length, 0);
+    assert.equal(result.refresh, undefined);
+    assert.equal(search.enabled, false);
+  }
+});
+
+test("care notices recognize red flags within phrases and prioritize emergency guidance", () => {
+  const { getSymptomCareNotice } = load(
+    "../src/features/doctors/utils/doctorSearch.ts"
+  );
+  assert.equal(
+    getSymptomCareNotice("Cough, blue lips, and shortness of breath"),
+    "emergency"
+  );
+  assert.equal(getSymptomCareNotice("Dizzy with SLURRED SPEECH"), "emergency");
+  assert.equal(getSymptomCareNotice("I can’t breathe"), "emergency");
+  assert.equal(getSymptomCareNotice("My speech is slurred"), "emergency");
+  assert.equal(
+    getSymptomCareNotice("Chest pain and cough"),
+    "chestOrBreathing"
+  );
+  assert.equal(getSymptomCareNotice("Breathing &\nLungs"), "chestOrBreathing");
+  assert.equal(
+    getSymptomCareNotice("Sudden hearing loss in one ear"),
+    "urgent"
+  );
+  assert.equal(getSymptomCareNotice("Fever in a newborn"), "urgent");
+  assert.equal(getSymptomCareNotice("Dizziness"), undefined);
+  assert.equal(getSymptomCareNotice("Dr. Strokeley"), undefined);
+});
+
+test("crisis searches show help instead of doctors", () => {
+  const { careNoticeAllowsDoctors, getSymptomCareNotice } = load(
+    "../src/features/doctors/utils/doctorSearch.ts"
+  );
+  for (const term of [
+    "suicidal",
+    "Self-harm",
+    "I don’t want to live",
+    "want to kill myself, chest pain",
+  ]) {
+    assert.equal(getSymptomCareNotice(term), "crisis");
+  }
+  assert.equal(getSymptomCareNotice("overdose"), "emergency");
+  for (const notice of ["crisis", "emergency", "urgent", undefined]) {
+    assert.equal(careNoticeAllowsDoctors(notice), false);
+  }
+});
+
+test("chest, breathing, and low mood searches can still reach doctors", () => {
+  const { careNoticeAllowsDoctors, getSymptomCareNotice, resolveDoctorSearch } =
+    load("../src/features/doctors/utils/doctorSearch.ts");
+  for (const [term, query] of [
+    ["Breathing &\nLungs", "Breathing issue"],
+    ["wheezing at night", "Breathing issue"],
+    ["Chest pain and cough", "Chest Pain"],
+  ]) {
+    assert.equal(careNoticeAllowsDoctors(getSymptomCareNotice(term)), true);
+    assert.equal(resolveDoctorSearch(term).query, query);
+  }
+  for (const term of ["depressed", "Depression", "feeling hopeless"]) {
+    assert.equal(getSymptomCareNotice(term), "lowMood");
+    assert.equal(careNoticeAllowsDoctors("lowMood"), true);
+    assert.equal(resolveDoctorSearch(term).specialtyCode, "general_physician");
+  }
+});
+
+test("care notice dials the right number and offers doctors only when allowed", () => {
+  const jsx = (type, props) => ({ type, props });
+  const dialled = [];
+  const { SymptomCareNotice } = load(
+    "../src/features/doctors/components/SymptomCareNotice.tsx",
+    {
+      react: { useState: (value) => [value, () => {}] },
+      "react/jsx-runtime": { jsx, jsxs: jsx },
+      "react-native": {
+        View: "View",
+        StyleSheet: { create: (styles) => styles },
+        Linking: { openURL: async (url) => dialled.push(url) },
+      },
+      "@startup/mobile-ui": { AppText: "Text", Button: "Button" },
+      "@startup/design-tokens": {
+        radius: {},
+        spacing: {},
+        toastTokens: { light: {} },
+      },
+    }
+  );
+  const buttons = (props) =>
+    SymptomCareNotice(props)
+      .props.children.flat()
+      .filter((node) => node?.type === "Button");
+  const crisis = buttons({ kind: "crisis" });
+  crisis.forEach((button) => button.props.onPress());
+  assert.equal(dialled.join(), "tel:14416,tel:112");
+  assert.equal(buttons({ kind: "urgent" }).length, 0);
+  let shown = false;
+  const chest = buttons({
+    kind: "chestOrBreathing",
+    onShowDoctors: () => (shown = true),
+  });
+  assert.equal(chest.length, 2);
+  chest[1].props.onPress();
+  assert.equal(shown, true);
+});
+
 test("verified practice without a service remains in clinic results only", () => {
   const { uniqueDoctorPractices } = load(
     "../src/features/doctors/utils/doctorSearch.ts"
