@@ -70,6 +70,44 @@ query keys, invalidation, realtime cleanup, and booking idempotency during extra
 Some legacy/demo code remains; inspect the actual caller before claiming a flow is
 live. Local source presence does not establish deployment or device verification.
 
+`features/doctors` owns symptom search aliases and debounced doctor suggestions.
+Home and Find Doctor suggestions use the same resolver as the results screen and
+query the verified public directory for the selected visit mode. Alias targets
+use existing symptom labels and specialty codes. Recognized urgent and emergency
+phrases show care guidance before directory suggestions or results load.
+Chest, breathing, and low-mood searches offer "Show doctors anyway"; the guidance
+stays above the results. Suicide and self-harm phrases show Tele-MANAS and 112
+instead of doctors and are not saved in recent searches.
+Matching uses a defined English phrase list. A search can omit severity, duration,
+age, or other details that matter to a clinical assessment.
+
+### Symptom search sources
+
+- General Physician is the first directory option for dizziness, headache, cough,
+  and palpitations. Spinning symptoms use the existing Vertigo category.
+  [Dizziness](https://www.nhs.uk/symptoms/dizziness/),
+  [headaches](https://www.nhs.uk/symptoms/headaches/),
+  [cough](https://www.nhs.uk/symptoms/cough/),
+  [palpitations](https://www.nhs.uk/symptoms/heart-palpitations/),
+  [vertigo referral pathway](https://clinical.surreysussex.icb.nhs.uk/clinical_documents/ent-diagnostic-and-treatment-pathways/).
+- Dental pain uses Dentist. Menstrual symptoms can find Gynecology. Back pain and
+  rash use the existing primary care and specialist category mappings.
+  [Toothache](https://www.nhs.uk/symptoms/toothache/),
+  [period pain](https://www.nhs.uk/symptoms/period-pain/),
+  [back pain](https://www.nhs.uk/conditions/back-pain/),
+  [itchy skin](https://www.nhs.uk/symptoms/itchy-skin/).
+- Urgent and emergency copy uses [chest pain](https://www.nhs.uk/symptoms/chest-pain/),
+  [breathing difficulty](https://www.nhs.uk/symptoms/shortness-of-breath/),
+  [stroke signs](https://www.nhs.uk/conditions/stroke/symptoms/),
+  [anaphylaxis](https://www.nhs.uk/conditions/anaphylaxis/),
+  [stomach pain](https://www.nhs.uk/symptoms/stomach-ache/),
+  [sudden hearing loss](https://www.nhs.uk/conditions/hearing-loss/),
+  [vomiting blood](https://www.nhs.uk/symptoms/vomiting-blood/),
+  and [fever in children](https://www.nhs.uk/symptoms/fever-in-children/).
+  The call action uses [India's emergency number 112](https://www.mha.gov.in/emergency-response-support-system-erss).
+- Crisis and low-mood copy uses [help for suicidal thoughts](https://www.nhs.uk/mental-health/feelings-symptoms-behaviours/behaviours/help-for-suicidal-thoughts/)
+  and the Government of India's [Tele-MANAS helpline 14416](https://pib.gov.in/PressReleasePage.aspx?PRID=1866498).
+
 ## Structure and navigation
 
 Route groups `(auth)` and `(app)` do not add URL segments. Preserve current paths,

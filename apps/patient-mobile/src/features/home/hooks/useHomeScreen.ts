@@ -17,6 +17,7 @@ import { useTypewriterPlaceholder } from "../../../hooks/useTypewriterPlaceholde
 import { supabase, useMobileSession } from "../../../services/supabase";
 import { formatSavedLocation } from "../../locations/utils/locationDisplay";
 import { canGeocodeAddress } from "../../locations/services/geocoding";
+import { useDoctorSearchSuggestions } from "../../doctors/hooks/useDoctorSearchSuggestions";
 import {
   COLLAPSE_DISTANCE,
   getHeaderAnimationStyles,
@@ -166,12 +167,23 @@ export function useHomeScreen({ onNotificationPress }: HomeScreenProps = {}) {
     } as unknown as Href);
   };
 
-  // Live filtered results when user is typing
+  const { doctorMatches } = useDoctorSearchSuggestions(
+    searchQuery,
+    isSearchActive,
+    "clinic"
+  );
   const trimmedQuery = searchQuery.trim().toLowerCase();
   const liveResults = trimmedQuery
-    ? ALL_SPECIALITIES.filter((title) =>
-        title.toLowerCase().includes(trimmedQuery)
-      ).map((title) => ({ title, type: "Speciality" as const }))
+    ? [
+        ...ALL_SPECIALITIES.filter((title) =>
+          title.toLowerCase().includes(trimmedQuery)
+        ).map((title) => ({ id: title, title, type: "Speciality" })),
+        ...doctorMatches.map(({ id, name }) => ({
+          id,
+          title: name,
+          type: "Doctor",
+        })),
+      ]
     : [];
 
   // 4px below the collapsed search bar for search content

@@ -1,4 +1,13 @@
 import type { PublicPractice } from "@startup/contracts";
+import {
+  chestOrBreathingSearchPhrases,
+  crisisSearchPhrases,
+  directorySpecialtyAliases,
+  directorySymptomAliases,
+  emergencySearchPhrases,
+  lowMoodSearchPhrases,
+  urgentSearchPhrases,
+} from "./doctorSearchConstants";
 
 /** One doctor card per mode; keep all details from the same preferred practice. */
 export function uniqueDoctorPractices(
@@ -30,37 +39,82 @@ export function uniqueDoctorPractices(
   return [...byPractice.values()];
 }
 
+function normalizeSearchTerm(term: string) {
+  return term
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[’']/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function getSymptomCareNotice(term: string) {
+  const search = ` ${normalizeSearchTerm(term)} `;
+  const includesPhrase = (phrase: string) => search.includes(` ${phrase} `);
+  if (crisisSearchPhrases.some(includesPhrase)) return "crisis";
+  if (emergencySearchPhrases.some(includesPhrase)) return "emergency";
+  if (chestOrBreathingSearchPhrases.some(includesPhrase))
+    return "chestOrBreathing";
+  if (urgentSearchPhrases.some(includesPhrase)) return "urgent";
+  if (lowMoodSearchPhrases.some(includesPhrase)) return "lowMood";
+  return undefined;
+}
+
+/** These notices stay above the doctor list; every other notice replaces it. */
+export function careNoticeAllowsDoctors(
+  notice: ReturnType<typeof getSymptomCareNotice>
+) {
+  return notice === "chestOrBreathing" || notice === "lowMood";
+}
+
+function findDirectorySearch(term: string) {
+  const normalized = normalizeSearchTerm(term);
+  if (Object.hasOwn(directorySymptomAliases, normalized)) {
+    return { query: directorySymptomAliases[normalized] };
+  }
+  if (Object.hasOwn(directorySpecialtyAliases, normalized)) {
+    return { specialtyCode: directorySpecialtyAliases[normalized] };
+  }
+}
+
 /** Preserve category labels while sending the correct query or specialty code to discovery. */
 export function resolveDoctorSearch(term: string): {
   query?: string;
   specialtyCode?: string;
 } {
-  const normalized = term.trim().replace(/\s+/g, " ").toLowerCase();
+  const normalized = normalizeSearchTerm(term);
   if (normalized === "your symptoms") return {};
+  const directorySearch = findDirectorySearch(term);
+  if (directorySearch) return directorySearch;
+  const careNotice = getSymptomCareNotice(term);
+  if (careNotice === "chestOrBreathing") {
+    return {
+      query: normalized.split(" ").includes("chest")
+        ? "Chest Pain"
+        : "Breathing issue",
+    };
+  }
+  if (careNotice === "lowMood") return { specialtyCode: "general_physician" };
+  return { query: term };
+}
 
-  const symptomAlias: Record<string, string> = {
-    "cold & cough": "Cough & Cold",
-    "headache & migraine": "Headache",
-    "breathing & lungs": "Breathing issue",
-    "stomach & digestion": "Stomach Pain",
-    "vertigo & balance": "Vertigo",
-  };
-  if (symptomAlias[normalized]) return { query: symptomAlias[normalized] };
-
-  const categorySpecialty: Record<string, string> = {
-    "dental care": "dentist",
-    heart: "cardiologist",
-    "bones, joints & muscles": "orthopedic",
-    "spine & back care": "orthopedic",
-    "brain & nervous system": "neurologist",
-    "skin & hair": "dermatologist",
-    "women's health": "gynecologist",
-    "mental health": "psychiatrist",
-    "ear, nose & throat": "ent_specialist",
-    "children's health": "pediatrician",
-    "constipation & bowel": "general_physician",
-    "covid & viral care": "general_physician",
-  };
-  const specialtyCode = categorySpecialty[normalized];
-  return specialtyCode ? { specialtyCode } : { query: term };
+export function getDoctorSuggestions(
+  practices: PublicPractice[],
+  term: string
+) {
+  const nameQuery = term.trim().toLowerCase();
+  const directorySearch = findDirectorySearch(term);
+  const doctors = new Map<string, { id: string; name: string }>();
+  for (const practice of practices) {
+    if (
+      directorySearch ||
+      practice.doctor_name.toLowerCase().includes(nameQuery)
+    ) {
+      doctors.set(practice.doctor_id, {
+        id: practice.doctor_id,
+        name: practice.doctor_name,
+      });
+    }
+  }
+  return [...doctors.values()];
 }

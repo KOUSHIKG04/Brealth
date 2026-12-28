@@ -23,9 +23,34 @@ import { filterOptions } from "../utils/doctorResultsConstants";
 
 import type { DoctorResultsScreenProps } from "../types/doctor-results";
 import { formatConsultationFee } from "../utils/doctorDisplay";
+import {
+  careNoticeAllowsDoctors,
+  getSymptomCareNotice,
+} from "../utils/doctorSearch";
+import { SymptomCareNotice } from "../components/SymptomCareNotice";
 import { inPersonVisitLabels } from "../../appointments/utils/consultationConstants";
 
-export function DoctorResultsScreen({
+export function DoctorResultsScreen(props: DoctorResultsScreenProps) {
+  const careNotice = getSymptomCareNotice(props.symptom);
+  if (careNotice && !careNoticeAllowsDoctors(careNotice)) {
+    return (
+      <View style={styles.screen}>
+        <Header
+          title="Care guidance"
+          app="patient"
+          onBackPress={props.onBackPress}
+        />
+        <FadedScrollView contentContainerStyle={styles.content}>
+          <SymptomCareNotice key={careNotice} kind={careNotice} />
+        </FadedScrollView>
+      </View>
+    );
+  }
+
+  return <DoctorDirectoryResults {...props} />;
+}
+
+function DoctorDirectoryResults({
   symptom,
   consultationType,
   onBackPress,
@@ -47,6 +72,7 @@ export function DoctorResultsScreen({
     requestLocation,
     toggleSortOrder,
   } = useDoctorResults({ symptom, consultationType, onBackPress });
+  const careNotice = getSymptomCareNotice(symptom);
   return (
     <View style={styles.screen}>
       <Header
@@ -84,6 +110,7 @@ export function DoctorResultsScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
+        {careNotice && <SymptomCareNotice key={careNotice} kind={careNotice} />}
         {locating && !isLoading ? (
           <Loader theme="patient" style={styles.loading} />
         ) : null}
